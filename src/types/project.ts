@@ -20,6 +20,10 @@ export interface MediaAsset {
   hasAudio: boolean;
   /** Blob held locally. Never transmitted to a server. */
   source: Blob;
+  /** Object URL used for playback. Revoked when the asset is removed. */
+  objectUrl: string;
+  /** Data URL of a frame captured at import, used as the card thumbnail. */
+  posterUrl: string;
 }
 
 export interface Clip {
