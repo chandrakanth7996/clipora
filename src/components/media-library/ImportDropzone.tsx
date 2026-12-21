@@ -12,18 +12,18 @@ export function ImportDropzone({ onBrowse, busy }: ImportDropzoneProps) {
       type="button"
       onClick={onBrowse}
       disabled={busy}
-      className="group flex w-full flex-col items-center gap-3 rounded-xl border border-dashed border-line bg-surface-2/40 px-4 py-9 text-center transition-colors hover:border-accent/60 hover:bg-surface-2/80 disabled:opacity-60"
+      className="group flex w-full flex-col items-center gap-3 rounded-xl border border-dashed border-white/[0.09] px-4 py-9 text-center transition-colors hover:border-accent/50 hover:bg-white/[0.02] disabled:opacity-60"
     >
-      <span className="grid h-11 w-11 place-items-center rounded-full bg-accent/10 text-accent ring-1 ring-accent/25 transition-transform group-hover:scale-105">
-        <UploadIcon width={18} height={18} />
+      <span className="grid h-11 w-11 place-items-center rounded-full bg-accent/[0.12] text-accent ring-1 ring-accent/25 transition-transform duration-200 group-hover:scale-105">
+        <UploadIcon width={17} height={17} />
       </span>
-      <span className="space-y-1">
-        <span className="block text-xs font-medium text-neutral-200">
+      <span className="space-y-0.5">
+        <span className="block text-[12px] font-medium text-ink-2">
           Drop a video anywhere
         </span>
-        <span className="block text-[11px] text-neutral-500">or click to browse</span>
+        <span className="block text-[11px] text-ink-3">or click to browse</span>
       </span>
-      <span className="text-[10px] text-neutral-600">
+      <span className="text-[10px] text-ink-3/80">
         MP4 · MOV · WebM — up to {SIZE_LIMIT_LABEL}
       </span>
     </button>

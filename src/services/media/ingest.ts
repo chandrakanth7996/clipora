@@ -59,39 +59,59 @@ function seekTo(video: HTMLVideoElement, seconds: number): Promise<void> {
   });
 }
 
-function capturePoster(
+function drawFrame(video: HTMLVideoElement): { url: string; score: number } {
+  try {
+    const ratio = video.videoHeight / video.videoWidth || 9 / 16;
+    const canvas = document.createElement('canvas');
+    canvas.width = POSTER_WIDTH;
+    canvas.height = Math.max(1, Math.round(POSTER_WIDTH * ratio));
+    const context = canvas.getContext('2d');
+    if (!context) return { url: '', score: -1 };
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Average luminance, so a fade-in from black does not become the thumbnail.
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    let samples = 0;
+    for (let index = 0; index < data.length; index += 4 * 16) {
+      sum += 0.2126 * data[index] + 0.7152 * data[index + 1] + 0.0722 * data[index + 2];
+      samples += 1;
+    }
+
+    return {
+      url: canvas.toDataURL('image/jpeg', 0.72),
+      score: samples > 0 ? sum / samples : -1,
+    };
+  } catch {
+    return { url: '', score: -1 };
+  }
+}
+
+/**
+ * Samples a few frames and keeps the brightest. Videos that open on a black
+ * title card would otherwise get a black thumbnail.
+ */
+async function capturePoster(
   video: HTMLVideoElement,
   durationSec: number,
 ): Promise<string> {
-  return new Promise((resolve) => {
-    const at = durationSec > 1.2 ? Math.min(1, durationSec / 2) : 0;
+  if (durationSec <= 0) return drawFrame(video).url;
 
-    const draw = () => {
-      try {
-        const ratio = video.videoHeight / video.videoWidth || 9 / 16;
-        const canvas = document.createElement('canvas');
-        canvas.width = POSTER_WIDTH;
-        canvas.height = Math.max(1, Math.round(POSTER_WIDTH * ratio));
-        const context = canvas.getContext('2d');
-        if (!context) {
-          resolve('');
-          return;
-        }
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.72));
-      } catch {
-        // A cross-origin or unseekable file simply gets no thumbnail.
-        resolve('');
-      }
-    };
+  const fractions = durationSec > 3 ? [0.12, 0.38, 0.62] : [0.15, 0.5];
+  const limit = Math.max(0.05, durationSec - 0.05);
 
-    if (at === 0) {
-      draw();
-      return;
-    }
+  let best = { url: '', score: -1 };
 
-    void seekTo(video, at).then(draw);
-  });
+  for (const fraction of fractions) {
+    const at = Math.min(Math.max(0.05, durationSec * fraction), limit);
+    await seekTo(video, at);
+    const frame = drawFrame(video);
+    if (frame.url && frame.score > best.score) best = frame;
+  }
+
+  if (!best.url) best = drawFrame(video);
+  return best.url;
 }
 
 /** WebM written by MediaRecorder reports Infinity until the element is seeked. */

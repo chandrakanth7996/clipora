@@ -75,10 +75,24 @@ export const useEditorStore = create<EditorState>((set) => ({
   addAssets: (incoming) =>
     set((state) => {
       const newClips = incoming.map(clipFor);
+      const first = incoming[0];
+
+      // An empty project adopts the shape of its first clip, so a portrait
+      // video opens in a portrait canvas instead of a letterboxed band.
+      const aspectRatio =
+        state.clips.length === 0 && first
+          ? first.width > first.height * 1.05
+            ? '16:9'
+            : first.height > first.width * 1.05
+              ? '9:16'
+              : '1:1'
+          : state.aspectRatio;
+
       return {
         assets: [...state.assets, ...incoming],
         clips: [...state.clips, ...newClips],
-        selectedAssetId: state.selectedAssetId ?? incoming[0]?.id ?? null,
+        aspectRatio,
+        selectedAssetId: state.selectedAssetId ?? first?.id ?? null,
         selectedClipId: state.selectedClipId ?? newClips[0]?.id ?? null,
       };
     }),

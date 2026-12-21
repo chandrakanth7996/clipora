@@ -1,11 +1,23 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-surface-0: #0a0a0d;
-  --color-surface-1: #121216;
-  --color-surface-2: #18181e;
-  --color-line: #26262f;
+  /* Window and panes: graphite, not black, so the video stays the brightest thing */
+  --color-surface-0: #08080a;
+  --color-surface-1: #121215;
+  --color-surface-2: #1a1a20;
+  --color-surface-3: #23232c;
+  --color-line: rgba(255, 255, 255, 0.07);
+  --color-line-strong: rgba(255, 255, 255, 0.13);
+
+  --color-ink: #f4f4f5;
+  --color-ink-2: #a1a1aa;
+  --color-ink-3: #6f6f7a;
+
   --color-accent: #6d5efc;
+  --color-accent-2: #9d7bff;
+  --color-ok: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
 }
 
 html,
@@ -17,32 +29,64 @@ body,
 body {
   margin: 0;
   background-color: var(--color-surface-0);
-  color: #e4e4e7;
+  color: var(--color-ink);
   font-family:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica,
-    Arial, sans-serif;
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI',
+    Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Faint window glow so large empty areas are not dead black */
+#root::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, rgba(109, 94, 252, 0.07), transparent 70%),
+    radial-gradient(40rem 24rem at 110% 110%, rgba(157, 123, 255, 0.04), transparent 70%);
+  z-index: 0;
+}
+
+#root > * {
+  position: relative;
+  z-index: 1;
 }
 
 *:focus-visible {
   outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
-/* Thin scrollbars inside panels */
+/* Numbers never jitter */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin, quiet scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2f2f3a transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #2f2f3a;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 3px solid transparent;
+  background-clip: content-box;
   border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.24);
 }
 
 *::-webkit-scrollbar-track {
@@ -53,14 +97,14 @@ body {
 .seek {
   -webkit-appearance: none;
   appearance: none;
-  height: 16px;
+  height: 14px;
   background: transparent;
   cursor: pointer;
 }
 
 .seek:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
 .seek::-webkit-slider-runnable-track {
@@ -69,25 +113,30 @@ body {
   background: linear-gradient(
     to right,
     var(--color-accent) var(--progress, 0%),
-    rgba(255, 255, 255, 0.12) var(--progress, 0%)
+    rgba(255, 255, 255, 0.16) var(--progress, 0%)
   );
 }
 
 .seek::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 11px;
-  height: 11px;
-  margin-top: -4px;
+  width: 10px;
+  height: 10px;
+  margin-top: -3.5px;
   border-radius: 9999px;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(109, 94, 252, 0.25);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(109, 94, 252, 0.28);
+  transition: box-shadow 120ms ease;
+}
+
+.seek:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px rgba(109, 94, 252, 0.32);
 }
 
 .seek::-moz-range-track {
   height: 3px;
   border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .seek::-moz-range-progress {
@@ -97,10 +146,34 @@ body {
 }
 
 .seek::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   border: none;
   border-radius: 9999px;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(109, 94, 252, 0.25);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(109, 94, 252, 0.28);
+}
+
+@keyframes clipora-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-in {
+  animation: clipora-fade 160ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

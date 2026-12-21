@@ -7,8 +7,8 @@ interface PanelHeaderProps {
 
 export function PanelHeader({ title, action }: PanelHeaderProps) {
   return (
-    <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+    <div className="flex h-10 shrink-0 items-center justify-between px-3">
+      <h2 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-3">
         {title}
       </h2>
       {action}

@@ -1,62 +1,81 @@
+import { useState } from 'react';
+import { ExportDialog } from '@/components/export/ExportDialog';
+import { RedoIcon, UndoIcon } from '@/components/common/icons';
 import { useEditorStore } from '@/store/editorStore';
 import { cn } from '@/utils/cn';
 
-const buttonBase =
-  'rounded px-2.5 py-1 text-xs font-medium transition-colors';
-
-function DisabledAction({ label, note }: { label: string; note: string }) {
-  return (
-    <button
-      type="button"
-      disabled
-      title={note}
-      className={cn(buttonBase, 'cursor-not-allowed text-neutral-600')}
-    >
-      {label}
-    </button>
-  );
-}
+const iconButton =
+  'grid h-7 w-7 place-items-center rounded-md text-ink-3 transition-colors';
 
 export function TopBar() {
   const projectName = useEditorStore((s) => s.projectName);
   const setProjectName = useEditorStore((s) => s.setProjectName);
+  const clips = useEditorStore((s) => s.clips);
+  const [exportOpen, setExportOpen] = useState(false);
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-surface-1 px-3">
-      <div className="flex items-center gap-2">
-        <span className="grid h-6 w-6 place-items-center rounded bg-accent text-[11px] font-bold text-white">
+    <header className="flex h-11 shrink-0 items-center gap-2 rounded-xl bg-surface-1 px-2.5 ring-1 ring-line">
+      <div className="flex items-center gap-2 pl-1">
+        <span className="relative grid h-6 w-6 place-items-center overflow-hidden rounded-[7px] bg-gradient-to-br from-accent to-accent-2 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(109,94,252,0.8)]">
           C
         </span>
-        <span className="text-sm font-semibold tracking-tight text-neutral-100">
+        <span className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
           Clipora
         </span>
       </div>
 
-      <span className="h-4 w-px bg-line" aria-hidden="true" />
+      <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
 
       <input
         aria-label="Project name"
         value={projectName}
         onChange={(event) => setProjectName(event.target.value)}
-        className="w-56 rounded border border-transparent bg-transparent px-2 py-1 text-sm text-neutral-200 outline-none transition-colors hover:border-line focus:border-accent"
+        className="w-56 rounded-md border border-transparent bg-transparent px-2 py-1 text-[13px] text-ink-2 outline-none transition-colors hover:border-line hover:text-ink focus:border-accent/60 focus:text-ink"
       />
 
       <div className="ml-auto flex items-center gap-1">
-        <DisabledAction label="Undo" note="Arrives in Milestone 3" />
-        <DisabledAction label="Redo" note="Arrives in Milestone 3" />
-        <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
         <button
           type="button"
           disabled
-          title="Arrives in Milestone 4"
+          title="Undo — arrives with the history milestone"
+          className={cn(iconButton, 'cursor-not-allowed opacity-40')}
+          aria-label="Undo"
+        >
+          <UndoIcon width={14} height={14} />
+        </button>
+        <button
+          type="button"
+          disabled
+          title="Redo — arrives with the history milestone"
+          className={cn(iconButton, 'cursor-not-allowed opacity-40')}
+          aria-label="Redo"
+        >
+          <RedoIcon width={14} height={14} />
+        </button>
+
+        <span className="mx-1.5 h-4 w-px bg-line" aria-hidden="true" />
+
+        <button
+          type="button"
+          onClick={() => setExportOpen(true)}
+          disabled={clips.length === 0}
+          title={
+            clips.length === 0
+              ? 'Add a clip to the timeline first'
+              : 'Export the timeline as an MP4'
+          }
           className={cn(
-            buttonBase,
-            'cursor-not-allowed bg-surface-2 text-neutral-500',
+            'rounded-md px-3 py-1.5 text-[12px] font-semibold transition-all',
+            clips.length === 0
+              ? 'cursor-not-allowed bg-surface-2 text-ink-3'
+              : 'bg-gradient-to-b from-accent to-[#5b4df0] text-white shadow-[0_1px_0_0_rgba(255,255,255,0.18)_inset,0_6px_16px_-8px_rgba(109,94,252,0.9)] hover:brightness-110 active:translate-y-px',
           )}
         >
           Export
         </button>
       </div>
+
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
     </header>
   );
 }

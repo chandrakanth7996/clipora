@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { MuteIcon, PauseIcon, PlayIcon, VolumeIcon } from '@/components/common/icons';
 import { useEditorStore } from '@/store/editorStore';
 import { formatTimecode } from '@/utils/format';
+import { cn } from '@/utils/cn';
 
 interface TransportBarProps {
   playing: boolean;
@@ -27,19 +28,25 @@ export function TransportBar({
   const progress = total > 0 ? (time / total) * 100 : 0;
 
   return (
-    <div className="flex h-12 shrink-0 items-center gap-3 border-t border-line bg-surface-1 px-3">
+    <div
+      className={cn(
+        'flex items-center gap-2.5 rounded-full border border-line bg-black/55 px-2 py-1.5 backdrop-blur-md',
+        'shadow-[0_8px_28px_-12px_rgba(0,0,0,0.9)]',
+      )}
+    >
       <button
         type="button"
         onClick={onToggle}
         disabled={disabled}
         aria-label={playing ? 'Pause' : 'Play'}
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-white shadow-[0_6px_18px_-8px_var(--color-accent)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-neutral-600 disabled:shadow-none"
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-b from-accent to-[#5b4df0] text-white shadow-[0_1px_0_0_rgba(255,255,255,0.2)_inset,0_4px_14px_-6px_rgba(109,94,252,0.9)] transition hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:bg-none disabled:bg-surface-2 disabled:text-ink-3 disabled:shadow-none"
       >
-        {playing ? <PauseIcon width={14} height={14} /> : <PlayIcon width={14} height={14} />}
+        {playing ? <PauseIcon width={13} height={13} /> : <PlayIcon width={13} height={13} />}
       </button>
 
-      <span className="w-24 shrink-0 font-mono text-[11px] tabular-nums text-neutral-400">
-        {formatTimecode(time)} / {formatTimecode(total)}
+      <span className="tnum shrink-0 font-mono text-[11px] text-ink-2">
+        {formatTimecode(time)}
+        <span className="text-ink-3"> / {formatTimecode(total)}</span>
       </span>
 
       <input
@@ -60,9 +67,9 @@ export function TransportBar({
         onClick={onToggleMute}
         disabled={disabled}
         aria-label={muted ? 'Unmute' : 'Mute'}
-        className="grid h-7 w-7 shrink-0 place-items-center rounded text-neutral-400 transition hover:bg-surface-2 hover:text-neutral-200 disabled:opacity-40"
+        className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:bg-white/10 hover:text-ink disabled:opacity-40"
       >
-        {muted ? <MuteIcon width={15} height={15} /> : <VolumeIcon width={15} height={15} />}
+        {muted ? <MuteIcon width={14} height={14} /> : <VolumeIcon width={14} height={14} />}
       </button>
     </div>
   );

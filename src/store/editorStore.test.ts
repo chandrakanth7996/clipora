@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEditorStore } from '@/store/editorStore';
+import type { MediaAsset } from '@/types/project';
+
+function asset(overrides: Partial<MediaAsset> = {}): MediaAsset {
+  return {
+    id: 'a1',
+    name: 'clip.mp4',
+    mimeType: 'video/mp4',
+    sizeBytes: 1000,
+    durationSec: 10,
+    width: 1920,
+    height: 1080,
+    hasAudio: true,
+    source: new Blob(['x']),
+    objectUrl: 'blob:a1',
+    posterUrl: '',
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  useEditorStore.setState({
+    projectName: 'Untitled project',
+    aspectRatio: '16:9',
+    clips: [],
+    assets: [],
+    selectedAssetId: null,
+    selectedClipId: null,
+    playhead: 0,
+    importing: false,
+    importError: null,
+  });
+});
+
+describe('importing', () => {
+  it('creates a full-length clip and selects it', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const state = useEditorStore.getState();
+
+    expect(state.clips).toHaveLength(1);
+    expect(state.clips[0].sourceInSec).toBe(0);
+    expect(state.clips[0].sourceOutSec).toBe(10);
+    expect(state.selectedClipId).toBe(state.clips[0].id);
+  });
+
+  it('adopts the shape of the first clip in an empty project', () => {
+    useEditorStore.getState().addAssets([asset({ width: 1080, height: 1920 })]);
+    expect(useEditorStore.getState().aspectRatio).toBe('9:16');
+  });
+
+  it('does not change the shape once the timeline has clips', () => {
+    useEditorStore.getState().addAssets([asset({ width: 1920, height: 1080 })]);
+    useEditorStore.getState().addAssets([asset({ id: 'a2', width: 1080, height: 1920 })]);
+    expect(useEditorStore.getState().aspectRatio).toBe('16:9');
+  });
+
+  it('appends another clip from the same asset', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().appendClip('a1');
+    expect(useEditorStore.getState().clips).toHaveLength(2);
+  });
+});
+
+describe('trimming', () => {
+  it('stores the requested range', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().trimClip(id, 2, 6);
+    const clip = useEditorStore.getState().clips[0];
+    expect(clip.sourceInSec).toBe(2);
+    expect(clip.sourceOutSec).toBe(6);
+  });
+
+  it('never lets a clip collapse below the minimum length', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().trimClip(id, 5, 5);
+    const clip = useEditorStore.getState().clips[0];
+    expect(clip.sourceOutSec - clip.sourceInSec).toBeCloseTo(0.1, 6);
+  });
+
+  it('cannot trim past the end of the source file', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().trimClip(id, 0, 999);
+    expect(useEditorStore.getState().clips[0].sourceOutSec).toBe(10);
+  });
+
+  it('cannot trim before zero', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().trimClip(id, -5, 6);
+    expect(useEditorStore.getState().clips[0].sourceInSec).toBe(0);
+  });
+});
+
+describe('splitting', () => {
+  it('cuts one clip into two that still add up', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().splitClipAt(4);
+
+    const clips = useEditorStore.getState().clips;
+    expect(clips).toHaveLength(2);
+    expect(clips[0].sourceInSec).toBe(0);
+    expect(clips[0].sourceOutSec).toBe(4);
+    expect(clips[1].sourceInSec).toBe(4);
+    expect(clips[1].sourceOutSec).toBe(10);
+  });
+
+  it('ignores a cut outside the timeline', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().splitClipAt(0.01);
+    useEditorStore.getState().splitClipAt(999);
+    expect(useEditorStore.getState().clips).toHaveLength(1);
+  });
+
+  it('does nothing on an empty timeline', () => {
+    useEditorStore.getState().splitClipAt(3);
+    expect(useEditorStore.getState().clips).toHaveLength(0);
+  });
+});
+
+describe('reordering and deleting', () => {
+  it('moves a clip to a new index', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const before = useEditorStore.getState().clips.map((c) => c.assetId);
+
+    useEditorStore.getState().moveClip(1, 0);
+    const after = useEditorStore.getState().clips.map((c) => c.assetId);
+
+    expect(after).toEqual([...before].reverse());
+  });
+
+  it('ignores out-of-range moves', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const before = useEditorStore.getState().clips;
+    useEditorStore.getState().moveClip(0, 5);
+    expect(useEditorStore.getState().clips).toEqual(before);
+  });
+
+  it('removes a clip and clears the selection', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+    useEditorStore.getState().removeClip(id);
+
+    expect(useEditorStore.getState().clips).toHaveLength(0);
+    expect(useEditorStore.getState().selectedClipId).toBeNull();
+  });
+
+  it('removing an asset takes its clips and frees the object URL', () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    useEditorStore.getState().removeAsset('a1');
+
+    const state = useEditorStore.getState();
+    expect(state.assets.map((a) => a.id)).toEqual(['a2']);
+    expect(state.clips.every((c) => c.assetId !== 'a1')).toBe(true);
+    expect(revoke).toHaveBeenCalledWith('blob:a1');
+  });
+});
+
+describe('playhead', () => {
+  it('is clamped down when the timeline gets shorter', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().setPlayhead(8);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().trimClip(id, 0, 3);
+    expect(useEditorStore.getState().playhead).toBeLessThanOrEqual(3);
+  });
+});

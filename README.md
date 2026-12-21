@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: Phase 3 (Editing).** Import a video, trim it, split it, reorder clips and play the edited sequence on the canvas. Export arrives in the next milestone. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: Phase 5 (Hardening).** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -104,6 +104,32 @@ npm run dev
 ```
 
 `node_modules/` and `dist/` are ignored. Never commit either.
+
+## Tests
+
+```bash
+npm test          # one run
+npm run test:watch
+```
+
+65 tests over the export command builder, the project model, the store's clip
+operations, file validation, formatting, the clip block and the error boundary.
+They run in jsdom and need no browser.
+
+Not yet automated: the browser flows (import, drag-trim, export). Those need
+Playwright plus a real encoder run, and are checked by hand for now.
+
+## How export works
+
+Encoding runs in the browser with FFmpeg.wasm (single-threaded core, H.264 + AAC, MP4).
+
+The 31 MB wasm core and the FFmpeg worker are not committed. `npm install` runs `scripts/copy-ffmpeg-core.mjs`, which copies them out of `node_modules` into `public/ffmpeg/`. If that folder is missing, run:
+
+```bash
+node scripts/copy-ffmpeg-core.mjs
+```
+
+Nothing is uploaded: the core is served from your own origin, and the video bytes only move between the page and a Web Worker.
 
 ## Known limits (v1 target)
 

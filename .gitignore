@@ -22,3 +22,6 @@ dist-ssr
 coverage
 playwright-report
 test-results
+
+# FFmpeg core, copied from node_modules on install
+public/ffmpeg

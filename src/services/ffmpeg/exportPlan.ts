@@ -1,0 +1,194 @@
+import type { AspectRatio, Clip, MediaAsset } from '@/types/project';
+import { clipDuration, projectDuration } from '@/types/project';
+
+export interface ExportInput {
+  /** File name inside the FFmpeg virtual filesystem. */
+  name: string;
+  asset: MediaAsset;
+}
+
+export interface ExportPlan {
+  args: string[];
+  inputs: ExportInput[];
+  outputName: string;
+  width: number;
+  height: number;
+  durationSec: number;
+}
+
+const BASE_DIMENSIONS: Record<AspectRatio, { width: number; height: number }> = {
+  '16:9': { width: 1920, height: 1080 },
+  '9:16': { width: 1080, height: 1920 },
+  '1:1': { width: 1080, height: 1080 },
+};
+
+const TARGET_FPS = 30;
+
+function toEven(value: number): number {
+  const rounded = Math.round(value);
+  return rounded % 2 === 0 ? rounded : rounded - 1;
+}
+
+/**
+ * Output size for the chosen shape, following the highest-resolution source
+ * but never going past 1080 on the short side.
+ */
+export function outputDimensions(
+  ratio: AspectRatio,
+  assets: MediaAsset[],
+): { width: number; height: number } {
+  const base = BASE_DIMENSIONS[ratio];
+  const baseShortSide = Math.min(base.width, base.height);
+
+  const sourceShortSides = assets
+    .map((asset) => Math.min(asset.width, asset.height))
+    .filter((value) => value > 0);
+
+  // Follow the best source in the project: a 720p clip next to a 360p clip
+  // should not drag the whole export down to 360p.
+  const largest =
+    sourceShortSides.length > 0 ? Math.max(...sourceShortSides) : baseShortSide;
+  const scale = Math.min(1, largest / baseShortSide);
+
+  return {
+    width: toEven(base.width * scale),
+    height: toEven(base.height * scale),
+  };
+}
+
+function extensionFor(asset: MediaAsset): string {
+  const dot = asset.name.lastIndexOf('.');
+  const extension = dot === -1 ? '' : asset.name.slice(dot + 1).toLowerCase();
+  return /^[a-z0-9]{2,4}$/.test(extension) ? extension : 'mp4';
+}
+
+function seconds(value: number): string {
+  return value.toFixed(3);
+}
+
+/**
+ * Builds the FFmpeg command that turns the clip list into one MP4.
+ *
+ * Every clip becomes its own input (the same file may appear twice), each is
+ * trimmed and letterboxed into the output shape, then the whole set is joined
+ * with the concat filter. Clips without audio get a matching silence track so
+ * the join never fails on mismatched streams.
+ */
+export interface PlanOptions {
+  outputName?: string;
+  /**
+   * Audio presence read from the actual file by probing it. The browser's own
+   * detection is unreliable, and a filter graph that asks for a missing audio
+   * stream fails the whole export.
+   */
+  audioById?: Map<string, boolean>;
+}
+
+export function buildExportPlan(
+  clips: Clip[],
+  assets: MediaAsset[],
+  ratio: AspectRatio,
+  options: PlanOptions = {},
+): ExportPlan {
+  const outputName = options.outputName ?? 'clipora-export.mp4';
+  const audioById = options.audioById;
+  if (clips.length === 0) {
+    throw new Error('There is nothing on the timeline to export.');
+  }
+
+  const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+  const used = clips
+    .map((clip) => assetById.get(clip.assetId))
+    .filter((asset): asset is MediaAsset => Boolean(asset));
+
+  if (used.length !== clips.length) {
+    throw new Error('A clip points at media that is no longer loaded.');
+  }
+
+  const { width, height } = outputDimensions(ratio, used);
+
+  const names = new Map<string, string>();
+  const inputs: ExportInput[] = [];
+  const args: string[] = [];
+
+  for (const clip of clips) {
+    const asset = assetById.get(clip.assetId);
+    if (!asset) continue;
+
+    if (!names.has(asset.id)) {
+      const name = `src${names.size}.${extensionFor(asset)}`;
+      names.set(asset.id, name);
+      inputs.push({ name, asset });
+    }
+    args.push('-i', names.get(asset.id) as string);
+  }
+
+  const filters: string[] = [];
+
+  clips.forEach((clip, index) => {
+    const asset = assetById.get(clip.assetId);
+    const start = seconds(clip.sourceInSec);
+    const end = seconds(clip.sourceOutSec);
+    const length = seconds(clipDuration(clip));
+
+    filters.push(
+      `[${index}:v]trim=start=${start}:end=${end},setpts=PTS-STARTPTS,` +
+        `scale=${width}:${height}:force_original_aspect_ratio=decrease,` +
+        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,` +
+        `setsar=1,fps=${TARGET_FPS}[v${index}]`,
+    );
+
+    const hasAudio = audioById
+      ? (audioById.get(clip.assetId) ?? false)
+      : Boolean(asset?.hasAudio);
+
+    if (hasAudio) {
+      filters.push(
+        `[${index}:a]atrim=start=${start}:end=${end},asetpts=PTS-STARTPTS,` +
+          `aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[a${index}]`,
+      );
+    } else {
+      filters.push(
+        `anullsrc=channel_layout=stereo:sample_rate=48000,` +
+          `atrim=start=0:end=${length},asetpts=PTS-STARTPTS[a${index}]`,
+      );
+    }
+  });
+
+  const joined = clips.map((_, index) => `[v${index}][a${index}]`).join('');
+  filters.push(`${joined}concat=n=${clips.length}:v=1:a=1[outv][outa]`);
+
+  args.push(
+    '-filter_complex',
+    filters.join(';'),
+    '-map',
+    '[outv]',
+    '-map',
+    '[outa]',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'veryfast',
+    '-crf',
+    '23',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '128k',
+    '-movflags',
+    '+faststart',
+    '-y',
+    outputName,
+  );
+
+  return {
+    args,
+    inputs,
+    outputName,
+    width,
+    height,
+    durationSec: projectDuration(clips),
+  };
+}

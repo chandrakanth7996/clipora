@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { PanelHeader } from '@/components/common/PanelHeader';
+import { ChevronIcon } from '@/components/common/icons';
 import { ClipBlock } from '@/components/timeline/ClipBlock';
 import { useEditorStore } from '@/store/editorStore';
 import {
@@ -21,8 +21,13 @@ interface DragState {
   startX: number;
   startIn: number;
   startOut: number;
-  /** Pixels per second, captured when the drag starts. */
   pps: number;
+}
+
+interface TimelineProps {
+  height: number;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
 }
 
 const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
@@ -37,8 +42,9 @@ function tickStep(total: number): number {
 function TimelineClock({ total }: { total: number }) {
   const playhead = useEditorStore((s) => s.playhead);
   return (
-    <span className="font-mono text-[11px] tabular-nums text-neutral-400">
-      {formatTimecode(Math.min(playhead, total))} / {formatTimecode(total)}
+    <span className="tnum font-mono text-[11px] text-ink-2">
+      {formatTimecode(Math.min(playhead, total))}
+      <span className="text-ink-3"> / {formatTimecode(total)}</span>
     </span>
   );
 }
@@ -52,7 +58,7 @@ function PlayheadLine({ total }: { total: number }) {
       className="pointer-events-none absolute inset-y-0 z-20 w-px bg-accent"
       style={{ left: `${left}%` }}
     >
-      <div className="absolute -left-[5px] -top-0 h-2.5 w-2.5 rotate-45 rounded-sm bg-accent" />
+      <div className="absolute -left-[4px] -top-px h-2 w-2 rotate-45 rounded-[2px] bg-accent shadow-[0_0_8px_rgba(109,94,252,0.9)]" />
     </div>
   );
 }
@@ -68,10 +74,10 @@ function SplitButton({ total }: { total: number }) {
       onClick={() => splitClipAt(playhead)}
       disabled={!canSplit}
       className={cn(
-        'rounded px-2 py-1 text-[11px] font-medium transition-colors',
+        'rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
         canSplit
-          ? 'text-neutral-300 hover:bg-surface-2 hover:text-neutral-100'
-          : 'cursor-not-allowed text-neutral-600',
+          ? 'text-ink-2 hover:bg-white/[0.06] hover:text-ink'
+          : 'cursor-not-allowed text-ink-3/60',
       )}
     >
       Split at playhead
@@ -79,7 +85,7 @@ function SplitButton({ total }: { total: number }) {
   );
 }
 
-export function Timeline() {
+export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps) {
   const clips = useEditorStore((s) => s.clips);
   const assets = useEditorStore((s) => s.assets);
   const selectedClipId = useEditorStore((s) => s.selectedClipId);
@@ -162,129 +168,143 @@ export function Timeline() {
     };
   }, [drag, dropIndex]);
 
-
   return (
-    <section className="flex h-56 shrink-0 flex-col border-t border-line bg-surface-1">
-      <PanelHeader title="Timeline" action={<TimelineClock total={total} />} />
-
-      <div className="relative flex-1 overflow-hidden">
-        <div
-          data-testid="timeline-ruler"
-          className="relative h-6 shrink-0 cursor-pointer border-b border-line bg-surface-0"
-          onPointerDown={(event) => {
-            if (total <= 0) return;
-            setPlayhead(timeAt(event.clientX));
-          }}
-        >
-          {ticks.map((time) => (
-            <div
-              key={time}
-              className="absolute top-0 h-full border-l border-line/70"
-              style={{ left: `${total > 0 ? (time / total) * 100 : 0}%` }}
-              aria-hidden="true"
-            >
-              <span className="ml-1 font-mono text-[10px] leading-6 text-neutral-600">
-                {formatTimecode(time)}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div
-          data-testid="timeline-track"
-          className="relative h-[calc(100%-1.5rem)] p-2"
-          ref={trackRef}
-        >
-          <PlayheadLine total={total} />
-
-          {clips.length === 0 ? (
-            <div className="flex h-full items-center justify-center rounded border border-dashed border-line bg-surface-2/40">
-              <p className="text-xs text-neutral-500">
-                Import a video to place a clip here.
-              </p>
-            </div>
-          ) : (
-            <div className="flex h-full">
-              {clips.map((clip, index) => (
-                <ClipBlock
-                  key={clip.id}
-                  clip={clip}
-                  asset={assets.find((asset) => asset.id === clip.assetId)}
-                  widthPercent={(clipDuration(clip) / total) * 100}
-                  selected={clip.id === selectedClipId}
-                  dragging={drag?.mode === 'move' && drag.clipId === clip.id}
-                  onSelect={() => selectClip(clip.id)}
-                  onBodyPointerDown={(event) => {
-                    selectClip(clip.id);
-                    beginDrag(
-                      event,
-                      clip.id,
-                      'move',
-                      index,
-                      clip.sourceInSec,
-                      clip.sourceOutSec,
-                    );
-                  }}
-                  onTrimStartPointerDown={(event) =>
-                    beginDrag(
-                      event,
-                      clip.id,
-                      'in',
-                      index,
-                      clip.sourceInSec,
-                      clip.sourceOutSec,
-                    )
-                  }
-                  onTrimEndPointerDown={(event) =>
-                    beginDrag(
-                      event,
-                      clip.id,
-                      'out',
-                      index,
-                      clip.sourceInSec,
-                      clip.sourceOutSec,
-                    )
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex h-9 shrink-0 items-center gap-1 border-t border-line px-3">
-        <SplitButton total={total} />
-        <button
-          type="button"
-          onClick={() => selectedClipId && removeClip(selectedClipId)}
-          disabled={!selectedClipId}
-          className={cn(
-            'rounded px-2 py-1 text-[11px] font-medium transition-colors',
-            selectedClipId
-              ? 'text-neutral-300 hover:bg-surface-2 hover:text-red-300'
-              : 'cursor-not-allowed text-neutral-600',
-          )}
-        >
-          Delete clip
-        </button>
-        <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
-        <button
-          type="button"
-          onClick={() => selectedAssetId && appendClip(selectedAssetId)}
-          disabled={!selectedAssetId}
-          className={cn(
-            'rounded px-2 py-1 text-[11px] font-medium transition-colors',
-            selectedAssetId
-              ? 'text-neutral-300 hover:bg-surface-2 hover:text-neutral-100'
-              : 'cursor-not-allowed text-neutral-600',
-          )}
-        >
-          Add selected media
-        </button>
-        <span className="ml-auto text-[10px] text-neutral-600">
-          Drag a clip to reorder · drag its edges to trim
+    <section
+      style={{ height }}
+      className="flex shrink-0 flex-col overflow-hidden rounded-xl bg-surface-1 ring-1 ring-line"
+    >
+      <header className="flex h-10 shrink-0 items-center gap-2 px-3">
+        <h2 className="text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-3">
+          Timeline
+        </h2>
+        <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-ink-3">
+          {clips.length} {clips.length === 1 ? 'clip' : 'clips'}
         </span>
-      </div>
+
+        <div className="ml-auto flex items-center gap-2">
+          <TimelineClock total={total} />
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? 'Expand timeline' : 'Collapse timeline'}
+            title={collapsed ? 'Expand timeline' : 'Collapse timeline'}
+            className="grid h-6 w-6 place-items-center rounded-md text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink"
+          >
+            <ChevronIcon
+              width={13}
+              height={13}
+              className={cn('transition-transform', collapsed ? '' : 'rotate-180')}
+            />
+          </button>
+        </div>
+      </header>
+
+      {collapsed ? null : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div
+            data-testid="timeline-ruler"
+            className="relative h-5 shrink-0 cursor-pointer border-y border-line bg-black/30"
+            onPointerDown={(event) => {
+              if (total <= 0) return;
+              setPlayhead(timeAt(event.clientX));
+            }}
+          >
+            {ticks.map((time) => (
+              <div
+                key={time}
+                className="absolute top-0 h-full border-l border-white/[0.06]"
+                style={{ left: `${total > 0 ? (time / total) * 100 : 0}%` }}
+                aria-hidden="true"
+              >
+                <span className="tnum ml-1 font-mono text-[9px] leading-5 text-ink-3">
+                  {formatTimecode(time)}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            data-testid="timeline-track"
+            className="relative min-h-0 flex-1 px-2 py-1.5"
+            ref={trackRef}
+          >
+            <PlayheadLine total={total} />
+
+            {clips.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-line">
+                <p className="text-[11px] text-ink-3">
+                  Import a video to place a clip here.
+                </p>
+              </div>
+            ) : (
+              <div className="flex h-full">
+                {clips.map((clip, index) => (
+                  <ClipBlock
+                    key={clip.id}
+                    clip={clip}
+                    asset={assets.find((asset) => asset.id === clip.assetId)}
+                    widthPercent={(clipDuration(clip) / total) * 100}
+                    selected={clip.id === selectedClipId}
+                    dragging={drag?.mode === 'move' && drag.clipId === clip.id}
+                    onSelect={() => selectClip(clip.id)}
+                    onBodyPointerDown={(event) => {
+                      selectClip(clip.id);
+                      beginDrag(
+                        event,
+                        clip.id,
+                        'move',
+                        index,
+                        clip.sourceInSec,
+                        clip.sourceOutSec,
+                      );
+                    }}
+                    onTrimStartPointerDown={(event) =>
+                      beginDrag(event, clip.id, 'in', index, clip.sourceInSec, clip.sourceOutSec)
+                    }
+                    onTrimEndPointerDown={(event) =>
+                      beginDrag(event, clip.id, 'out', index, clip.sourceInSec, clip.sourceOutSec)
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex h-8 shrink-0 items-center gap-1 border-t border-line px-2">
+            <SplitButton total={total} />
+            <button
+              type="button"
+              onClick={() => selectedClipId && removeClip(selectedClipId)}
+              disabled={!selectedClipId}
+              className={cn(
+                'rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                selectedClipId
+                  ? 'text-ink-2 hover:bg-white/[0.06] hover:text-red-300'
+                  : 'cursor-not-allowed text-ink-3/60',
+              )}
+            >
+              Delete clip
+            </button>
+            <span className="mx-1 h-3 w-px bg-line" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => selectedAssetId && appendClip(selectedAssetId)}
+              disabled={!selectedAssetId}
+              className={cn(
+                'rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                selectedAssetId
+                  ? 'text-ink-2 hover:bg-white/[0.06] hover:text-ink'
+                  : 'cursor-not-allowed text-ink-3/60',
+              )}
+            >
+              Add selected media
+            </button>
+            <span className="ml-auto hidden text-[10px] text-ink-3 min-[1320px]:block">
+              Drag a clip to reorder · drag its edges to trim
+            </span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
