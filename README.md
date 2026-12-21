@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.4.0 — looks, clip volume and export presets.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.5.0 — end-to-end tests and browser-support documentation.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -108,17 +108,29 @@ npm run dev
 ## Tests
 
 ```bash
-npm test          # one run
+npm test           # unit tests, jsdom, no browser needed
 npm run test:watch
+npm run test:e2e   # Playwright: builds, serves and drives the real app
 ```
 
-85 tests over the export command builder, the project model, the store's clip
-operations and history, project storage, file validation, formatting, the clip
-block and the error boundary.
-They run in jsdom and need no browser.
+123 unit tests cover the export command builder, the project model, the store's
+clip and history operations, project storage, file validation, formatting, the
+clip block and the error boundary.
 
-Not yet automated: the browser flows (import, drag-trim, export). Those need
-Playwright plus a real encoder run, and are checked by hand for now.
+9 end-to-end tests drive the built app in a real browser: import, a refused file,
+drag-trim, split with undo and redo, delete, adding text and checking the canvas
+actually paints, a full export to a downloadable MP4, and autosave with restore.
+
+The e2e suite needs browsers once:
+
+```bash
+npx playwright install chromium
+```
+
+Or point it at one you already have: `CLIPORA_CHROMIUM=/usr/bin/chromium npm run test:e2e`.
+
+See [docs/BROWSER-SUPPORT.md](docs/BROWSER-SUPPORT.md) for what is verified in
+which browser, and what to check before claiming Firefox or Safari support.
 
 ## Text overlays
 
@@ -212,6 +224,8 @@ npm run build     # prebuild copies the FFmpeg core, then Vite builds to dist/
 
 - [Product requirements](docs/PRD.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Browser support](docs/BROWSER-SUPPORT.md)
+- [Deployment](docs/DEPLOYMENT.md)
 
 ## Licence
 
