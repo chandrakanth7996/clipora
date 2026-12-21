@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RestoreBanner } from '@/components/common/RestoreBanner';
 import { Splitter } from '@/components/common/Splitter';
-import { UploadIcon } from '@/components/common/icons';
+import { AlertIcon, UploadIcon } from '@/components/common/icons';
 import { MediaLibraryPanel } from '@/components/media-library/MediaLibraryPanel';
 import { PreviewStage } from '@/components/preview/PreviewStage';
 import { PropertiesPanel } from '@/components/properties/PropertiesPanel';
@@ -22,7 +22,7 @@ function StatusBar() {
     <footer className="flex h-6 shrink-0 items-center justify-between px-2 text-[10px] text-ink-3">
       <span className="flex items-center gap-1.5">
         <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
-        Clipora 1.8.1 · everything runs on this device
+        Clipora 1.9 · everything runs on this device
       </span>
       <span className="tnum font-mono">
         v{__APP_VERSION__} · build {stamp}
@@ -35,7 +35,7 @@ export function EditorLayout() {
   const { importFiles } = useVideoImport();
   const [dragging, setDragging] = useState(false);
   const autosave = useAutosave();
-  const { offer, restore, discard } = useProjectRestore();
+  const { offer, restore, discard, notice } = useProjectRestore();
 
   const [libraryWidth, setLibraryWidth] = usePersistentNumber(
     'clipora:library-width',
@@ -99,6 +99,13 @@ export function EditorLayout() {
 
   return (
     <div className="flex h-full flex-col gap-1.5 bg-surface-0 p-1.5">
+      {notice ? (
+        <div className="fade-in flex items-start gap-2 rounded-2xl border border-warn/30 bg-warn/[0.08] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-ink-2">
+          <AlertIcon width={14} height={14} className="mt-0.5 shrink-0 text-warn" />
+          <span>{notice}</span>
+        </div>
+      ) : null}
+
       {offer ? (
         <RestoreBanner
           savedAt={offer.savedAt}

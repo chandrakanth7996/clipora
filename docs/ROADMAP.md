@@ -22,16 +22,19 @@ Bugs found in the audit, no new features.
 
 ---
 
-## M2 — Persistence hygiene (v1.9)
+## M2 — Persistence hygiene (v1.9) — done
 
-- Stop rewriting every media blob on every autosave; store assets once and
-  reference them
-- Release an audio asset when its music track is removed
-- Version the stored project and refuse (with a clear message) a shape it does
-  not understand
+- Media moved to its own object store, written once per asset id and deleted
+  when the project stops referencing it
+- Autosave persists only referenced assets; orphaned audio stays in memory for
+  undo but leaves storage
+- Stored format versioned to 2, with a migration from 1 and a clear refusal of
+  anything newer
+- Every save is one transaction, so a failure leaves the previous save intact
 
 **Done when:** editing a 200 MB project does not re-clone the blobs on each
-keystroke, and an orphaned asset can no longer fill the quota.
+keystroke, and an orphaned asset can no longer fill the quota. Both hold, and
+the tests assert the media write count directly.
 
 ---
 

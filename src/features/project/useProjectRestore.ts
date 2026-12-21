@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  UnsupportedProjectError,
   clearProject,
   loadProject,
   type StoredProject,
@@ -19,6 +20,8 @@ interface RestoreApi {
   offer: RestoreOffer | null;
   restore: () => void;
   discard: () => void;
+  /** Set when a saved project could not be read, so the user is told why. */
+  notice: string | null;
 }
 
 /**
@@ -79,20 +82,30 @@ function rebuild(saved: StoredProject): {
 export function useProjectRestore(): RestoreApi {
   const [saved, setSaved] = useState<StoredProject | null>(null);
   const [offer, setOffer] = useState<RestoreOffer | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    void loadProject().then((project) => {
-      if (!alive || !project || project.clips.length === 0) return;
-      const survey = surveyProject(project);
-      setSaved(project);
-      setOffer({
-        savedAt: project.savedAt,
-        clipCount: survey.clipCount,
-        assetCount: survey.assetCount,
-        lostClips: survey.lostClips,
+    void loadProject()
+      .then((project) => {
+        if (!alive || !project || project.clips.length === 0) return;
+        const survey = surveyProject(project);
+        setSaved(project);
+        setOffer({
+          savedAt: project.savedAt,
+          clipCount: survey.clipCount,
+          assetCount: survey.assetCount,
+          lostClips: survey.lostClips,
+        });
+      })
+      .catch((error: unknown) => {
+        if (!alive) return;
+        setNotice(
+          error instanceof UnsupportedProjectError
+            ? error.message
+            : 'A saved project could not be read and was left untouched.',
+        );
       });
-    });
     return () => {
       alive = false;
     };
@@ -126,5 +139,5 @@ export function useProjectRestore(): RestoreApi {
     });
   }, []);
 
-  return { offer, restore, discard };
+  return { offer, restore, discard, notice };
 }

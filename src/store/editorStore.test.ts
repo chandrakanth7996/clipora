@@ -473,3 +473,39 @@ describe('split and selection regressions', () => {
     expect(useEditorStore.getState().selectedClipId).toBeNull();
   });
 });
+
+describe('object URL cleanup', () => {
+  it('revokes the URL of an asset when it is removed', () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    useEditorStore.getState().addAssets([asset({ id: 'a9' })]);
+
+    useEditorStore.getState().removeAsset('a9');
+
+    expect(revoke).toHaveBeenCalledWith('blob:a1');
+    revoke.mockRestore();
+  });
+
+  it('leaves other assets alone', () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+
+    useEditorStore.getState().removeAsset('a2');
+
+    expect(useEditorStore.getState().assets).toHaveLength(1);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    revoke.mockRestore();
+  });
+
+  it('keeps the audio asset in memory after the music is removed, so undo works', () => {
+    const audioAsset = { ...asset({ id: 'm1' }), kind: 'audio' as const };
+    useEditorStore.getState().addAudioAsset(audioAsset);
+    useEditorStore.getState().setMusic('m1');
+
+    useEditorStore.getState().removeMusic();
+    expect(useEditorStore.getState().music).toBeNull();
+    expect(useEditorStore.getState().assets).toHaveLength(1);
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().music?.assetId).toBe('m1');
+  });
+});

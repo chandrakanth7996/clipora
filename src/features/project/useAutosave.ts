@@ -5,6 +5,7 @@ import {
   toStoredAsset,
   type SaveOutcome,
 } from '@/services/storage/projectStore';
+import { referencedAssets } from '@/features/project/referencedAssets';
 import { useEditorStore } from '@/store/editorStore';
 
 export type AutosaveStatus = 'idle' | 'saving' | SaveOutcome;
@@ -52,8 +53,14 @@ export function useAutosave(): AutosaveStatus {
 
     const timer = window.setTimeout(() => {
       setStatus('saving');
+
+      // Only persist assets something still points at. An audio file whose
+      // music track was removed stays in memory (so undo can bring the track
+      // back) but stops occupying storage.
+      const persisted = referencedAssets(clips, music, assets);
+
       void saveProject({
-        version: 1,
+        version: 2,
         savedAt: new Date().toISOString(),
         projectName,
         aspectRatio,
@@ -61,10 +68,10 @@ export function useAutosave(): AutosaveStatus {
         overlays,
         music,
         transitions,
-        assets: assets.map(toStoredAsset),
+        assets: persisted.map(toStoredAsset),
         mediaSaved: true,
-      }).then((outcome) => {
-        if (aliveRef.current) setStatus(outcome);
+      }).then((result) => {
+        if (aliveRef.current) setStatus(result.outcome);
       });
     }, DEBOUNCE_MS);
 

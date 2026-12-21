@@ -49,7 +49,7 @@ No focus trap, no `aria-live` for progress, no `role="progressbar"`. Tab escapes
 **P1-5. Five core modules have no unit tests.**
 `useTimelinePlayback.ts`, `useExport.ts`, `services/media/ingest.ts`, `useAutosave.ts` and `PreviewStage.tsx` are exercised only through end-to-end tests. Those catch breakage but not edge cases: a clip shorter than a transition, a seek past the end, a quota failure mid-save. The playback engine in particular is the most intricate code in the app and has no direct test.
 
-**P1-6. Removing music never releases its file.**
+**P1-6. Removing music never releases its file.** *Resolved in 1.9.0.*
 `removeMusic` clears the track but leaves the audio asset in `assets`, so the blob stays in IndexedDB through every subsequent autosave. Repeat across projects and the storage quota fills with orphans. The fallback is `structure-only`, which quietly stops persisting media.
 
 **P1-7. Below 1180 px the inspector is unreachable.**
@@ -57,7 +57,7 @@ The properties panel is hidden by a media query with no alternative. On a 1024 p
 
 ### P2 — important improvements
 
-**P2-1. Autosave rewrites every media blob on every save.** `useAutosave.ts:64` maps all assets through `toStoredAsset`, which includes the `Blob`. A 200 MB project is re-cloned into IndexedDB 1.2 s after every edit. It works; it is wasteful and the main reason saving a large project feels heavy.
+**P2-1. Autosave rewrites every media blob on every save.** *Resolved in 1.9.0.* `useAutosave.ts:64` maps all assets through `toStoredAsset`, which includes the `Blob`. A 200 MB project is re-cloned into IndexedDB 1.2 s after every edit. It works; it is wasteful and the main reason saving a large project feels heavy.
 
 **P2-2. `hasAudio` is a guess that defaults to true.** Chrome reports nothing useful, so the clip-volume slider appears for silent clips. Export already probes the real streams, so the UI and the export disagree about the same file.
 
@@ -84,7 +84,7 @@ Chroma key, keyframes, masks, picture-in-picture, multi-track compositing, wavef
 **Weak.** Three seams are thin:
 
 1. **The playback engine is a hook, not a service.** `useTimelinePlayback` holds element references, timers, sequencing and cross-fade logic in one 250-line hook with no unit test. It is the riskiest file in the repository.
-2. **Persistence has no schema version beyond a literal `version: 1`.** `StoredProject` declares it but nothing checks it on load, so a future shape change will be read as if it were current.
+2. ~~**Persistence has no schema version beyond a literal `version: 1`.**~~ Resolved in 1.9.0: the format is versioned, version 1 records are migrated, and a newer record is refused.
 3. **The store is one flat object.** It works at this size, but `EditorState` mixes project data, selection, transient import state and history. As multi-track arrives, that will need slicing.
 
 **Documentation.** Reconciled in 1.7.0 and accurate as of 1.8.0. The PRD carries a "what is actually built" table, which is what stopped it drifting. There is no `docs/TEST_PLAN.md` and no git tags — releases exist only as changelog entries and zip names.
@@ -109,7 +109,22 @@ Gaps: no validation of a `.clipora` project file because that feature does not e
 
 ---
 
-## 6. Recommended order
+## 6. Resolved since this audit
+
+| Finding | Release |
+|---|---|
+| P1-1 object URLs leaked on restore | 1.8.1 |
+| P1-2 a split dropped its transition | 1.8.1 |
+| P1-3 `selectedOverlayId` could be `undefined` | 1.8.1 |
+| P1-4 export dialog not accessible | 1.8.1 |
+| P1-6 orphaned audio never released | 1.9.0 |
+| P2-1 every save re-cloned every blob | 1.9.0 |
+| Stored format unversioned | 1.9.0 |
+
+Still open from this audit: P1-5 (five core modules without unit tests),
+P1-7 (inspector unreachable below 1180 px), P2-2 to P2-7.
+
+## 7. Recommended order
 
 1. **Fix P1-1 to P1-3** — small, self-contained, with regression tests. (Done in 1.8.1.)
 2. **P1-4 accessibility** — focus trap, `aria-live`, progressbar semantics.

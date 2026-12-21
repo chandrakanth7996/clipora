@@ -3,6 +3,27 @@
 What actually shipped, in the order it shipped. The PRD says what the product is;
 this file says when each part arrived.
 
+## 1.9.0 — Persistence hygiene
+
+Milestone M2 of the roadmap. No new user-facing features.
+
+- **Media is written once, not on every save.** The IndexedDB schema moved to
+  version 2: the project record now holds metadata only, and each file lives in
+  its own `media` record, written the first time its id appears and deleted when
+  the project stops referencing it. A repeat save writes zero media.
+- **Orphaned audio no longer occupies storage.** Autosave persists only assets a
+  clip or the music track still points at. The asset stays in memory so undo can
+  bring the track back, but it is never written again.
+- **The stored format is versioned.** Records carry `version: 2`, version 1
+  records are migrated on open (blobs moved out of the project record), and a
+  record from a newer format is refused with a message instead of being read as
+  if it were current.
+- **A failed save no longer destroys the previous one.** Every write happens in a
+  single transaction, so an abort leaves the last good project intact; a quota
+  failure retries without the files and reports `structure-only`.
+- 18 new tests over storage, migration, quota, transaction failure and asset
+  references; 162 unit tests total.
+
 ## 1.8.1 — Audit fixes
 
 From `docs/PRODUCT_AUDIT.md`. No new features.
