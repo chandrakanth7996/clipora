@@ -1,63 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { FilmIcon } from '@/components/common/icons';
 import { TransportBar } from '@/components/preview/TransportBar';
+import { useTimelinePlayback } from '@/features/timeline/useTimelinePlayback';
 import { useEditorStore } from '@/store/editorStore';
-import { ASPECT_RATIOS } from '@/types/project';
+import { ASPECT_RATIOS, projectDuration } from '@/types/project';
 import { cn } from '@/utils/cn';
 
 export function PreviewStage() {
   const aspectRatio = useEditorStore((s) => s.aspectRatio);
   const setAspectRatio = useEditorStore((s) => s.setAspectRatio);
-  const assets = useEditorStore((s) => s.assets);
-  const selectedAssetId = useEditorStore((s) => s.selectedAssetId);
+  const clips = useEditorStore((s) => s.clips);
 
-  const asset = assets.find((item) => item.id === selectedAssetId) ?? null;
+  const { videoRef, playing, muted, setMuted, toggle, seek } = useTimelinePlayback();
+
+  const total = projectDuration(clips);
+  const hasClips = clips.length > 0;
   const active =
     ASPECT_RATIOS.find((ratio) => ratio.value === aspectRatio) ?? ASPECT_RATIOS[0];
-
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [muted, setMuted] = useState(false);
-
-  const assetId = asset?.id ?? null;
-
-  useEffect(() => {
-    setPlaying(false);
-    setTime(0);
-    setDuration(asset?.durationSec ?? 0);
-    setMuted(false);
-  }, [assetId, asset?.durationSec]);
-
-  const toggle = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) {
-      void video.play().catch(() => setPlaying(false));
-    } else {
-      video.pause();
-    }
-  }, []);
-
-  const seek = useCallback((seconds: number) => {
-    const video = videoRef.current;
-    if (video) video.currentTime = seconds;
-    setTime(seconds);
-  }, []);
-
-  // Smooth playhead while playing.
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    const tick = () => {
-      const video = videoRef.current;
-      if (video) setTime(video.currentTime);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
 
   // Space toggles playback, except while typing.
   useEffect(() => {
@@ -116,46 +75,35 @@ export function PreviewStage() {
             height: `min(100cqh, calc(100cqw / ${active.ratio}))`,
           }}
         >
-          {asset ? (
-            <video
-              key={asset.id}
-              ref={videoRef}
-              src={asset.objectUrl}
-              className="absolute inset-0 h-full w-full cursor-pointer object-contain"
-              playsInline
-              muted={muted}
-              onClick={toggle}
-              onPlay={() => setPlaying(true)}
-              onPause={() => setPlaying(false)}
-              onEnded={() => setPlaying(false)}
-              onLoadedMetadata={(event) => {
-                const value = event.currentTarget.duration;
-                if (Number.isFinite(value) && value > 0) setDuration(value);
-              }}
-              onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
-            />
-          ) : (
-            <div className="flex flex-col items-center gap-2 px-6 text-center">
+          <video
+            ref={videoRef}
+            className="absolute inset-0 h-full w-full cursor-pointer object-contain"
+            playsInline
+            muted={muted}
+            onClick={toggle}
+          />
+
+          {!hasClips ? (
+            <div className="relative flex flex-col items-center gap-2 px-6 text-center">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-surface-2 text-neutral-600">
                 <FilmIcon width={18} height={18} />
               </span>
               <p className="text-sm font-medium text-neutral-300">
                 Nothing on the canvas
               </p>
-              <p className="max-w-[15rem] text-xs leading-relaxed text-neutral-500">
-                Import a video and it plays here, inside your export shape.
+              <p className="max-w-[16rem] text-xs leading-relaxed text-neutral-500">
+                Import a video and it lands on the timeline, ready to trim.
               </p>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
 
       <TransportBar
         playing={playing}
-        time={time}
-        duration={duration}
         muted={muted}
-        disabled={!asset}
+        total={total}
+        disabled={!hasClips}
         onToggle={toggle}
         onSeek={seek}
         onToggleMute={() => setMuted((value) => !value)}

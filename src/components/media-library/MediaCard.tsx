@@ -1,4 +1,4 @@
-import { FilmIcon, TrashIcon } from '@/components/common/icons';
+import { FilmIcon, PlusIcon, TrashIcon } from '@/components/common/icons';
 import type { MediaAsset } from '@/types/project';
 import { formatBytes, formatTimecode } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -8,9 +8,16 @@ interface MediaCardProps {
   selected: boolean;
   onSelect: () => void;
   onRemove: () => void;
+  onAppend: () => void;
 }
 
-export function MediaCard({ asset, selected, onSelect, onRemove }: MediaCardProps) {
+export function MediaCard({
+  asset,
+  selected,
+  onSelect,
+  onRemove,
+  onAppend,
+}: MediaCardProps) {
   return (
     <li className="group relative">
       <button
@@ -49,15 +56,26 @@ export function MediaCard({ asset, selected, onSelect, onRemove }: MediaCardProp
         </span>
       </button>
 
-      <button
-        type="button"
-        onClick={onRemove}
-        title={`Remove ${asset.name}`}
-        aria-label={`Remove ${asset.name}`}
-        className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-md bg-surface-0/80 text-neutral-500 opacity-0 backdrop-blur transition-opacity hover:text-red-400 focus-visible:opacity-100 group-hover:opacity-100"
-      >
-        <TrashIcon width={13} height={13} />
-      </button>
+      <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={onAppend}
+          title={`Add ${asset.name} to the timeline`}
+          aria-label={`Add ${asset.name} to the timeline`}
+          className="grid h-6 w-6 place-items-center rounded-md bg-surface-0/80 text-neutral-400 backdrop-blur transition-colors hover:text-accent"
+        >
+          <PlusIcon width={13} height={13} />
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          title={`Remove ${asset.name}`}
+          aria-label={`Remove ${asset.name}`}
+          className="grid h-6 w-6 place-items-center rounded-md bg-surface-0/80 text-neutral-500 backdrop-blur transition-colors hover:text-red-400"
+        >
+          <TrashIcon width={13} height={13} />
+        </button>
+      </div>
     </li>
   );
 }

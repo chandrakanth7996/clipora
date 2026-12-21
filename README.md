@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: Phase 2 (Media).** Import a local video, see its metadata and play it back on the canvas. Trim, split, merge and export arrive in later milestones. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: Phase 3 (Editing).** Import a video, trim it, split it, reorder clips and play the edited sequence on the canvas. Export arrives in the next milestone. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 

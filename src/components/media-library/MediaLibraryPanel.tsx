@@ -12,6 +12,7 @@ export function MediaLibraryPanel() {
   const selectedAssetId = useEditorStore((s) => s.selectedAssetId);
   const selectAsset = useEditorStore((s) => s.selectAsset);
   const removeAsset = useEditorStore((s) => s.removeAsset);
+  const appendClip = useEditorStore((s) => s.appendClip);
   const { importFiles, importing, importError } = useVideoImport();
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,6 +55,7 @@ export function MediaLibraryPanel() {
                 selected={asset.id === selectedAssetId}
                 onSelect={() => selectAsset(asset.id)}
                 onRemove={() => removeAsset(asset.id)}
+                onAppend={() => appendClip(asset.id)}
               />
             ))}
           </ul>

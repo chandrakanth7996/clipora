@@ -69,3 +69,32 @@ export function clipTimelineStart(clips: Clip[], index: number): number {
 export function projectDuration(clips: Clip[]): number {
   return clips.reduce((sum, c) => sum + clipDuration(c), 0);
 }
+
+/** Shortest clip we allow, so a trim can never collapse a clip to nothing. */
+export const MIN_CLIP_DURATION = 0.1;
+
+/** Timeline start of every clip, in order. Derived, never stored. */
+export function clipStarts(clips: Clip[]): number[] {
+  const starts: number[] = [];
+  let elapsed = 0;
+  for (const clip of clips) {
+    starts.push(elapsed);
+    elapsed += clipDuration(clip);
+  }
+  return starts;
+}
+
+/** Which clip is under a given timeline time. */
+export function clipIndexAtTime(clips: Clip[], time: number): number {
+  let elapsed = 0;
+  for (let index = 0; index < clips.length; index += 1) {
+    const duration = clipDuration(clips[index]);
+    if (time < elapsed + duration) return index;
+    elapsed += duration;
+  }
+  return Math.max(0, clips.length - 1);
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}

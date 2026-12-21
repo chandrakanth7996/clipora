@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react';
 import { MuteIcon, PauseIcon, PlayIcon, VolumeIcon } from '@/components/common/icons';
+import { useEditorStore } from '@/store/editorStore';
 import { formatTimecode } from '@/utils/format';
 
 interface TransportBarProps {
   playing: boolean;
-  time: number;
-  duration: number;
   muted: boolean;
+  total: number;
   disabled: boolean;
   onToggle: () => void;
   onSeek: (seconds: number) => void;
@@ -15,15 +15,16 @@ interface TransportBarProps {
 
 export function TransportBar({
   playing,
-  time,
-  duration,
   muted,
+  total,
   disabled,
   onToggle,
   onSeek,
   onToggleMute,
 }: TransportBarProps) {
-  const progress = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
+  const playhead = useEditorStore((s) => s.playhead);
+  const time = Math.min(playhead, total);
+  const progress = total > 0 ? (time / total) * 100 : 0;
 
   return (
     <div className="flex h-12 shrink-0 items-center gap-3 border-t border-line bg-surface-1 px-3">
@@ -38,16 +39,16 @@ export function TransportBar({
       </button>
 
       <span className="w-24 shrink-0 font-mono text-[11px] tabular-nums text-neutral-400">
-        {formatTimecode(time)} / {formatTimecode(duration)}
+        {formatTimecode(time)} / {formatTimecode(total)}
       </span>
 
       <input
         type="range"
         className="seek min-w-0 flex-1"
         min={0}
-        max={duration || 0}
+        max={total || 0}
         step={0.01}
-        value={Math.min(time, duration || 0)}
+        value={time}
         disabled={disabled}
         aria-label="Seek"
         onChange={(event) => onSeek(Number(event.target.value))}

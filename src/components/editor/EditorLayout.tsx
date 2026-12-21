@@ -81,7 +81,7 @@ export function EditorLayout() {
 
       <footer className="flex h-7 shrink-0 items-center justify-between border-t border-line bg-surface-1 px-3">
         <span className="text-[10px] text-neutral-600">
-          Phase 2 · Media — all processing happens on this device
+          Phase 3 · Editing — all processing happens on this device
         </span>
         <BuildStamp />
       </footer>
