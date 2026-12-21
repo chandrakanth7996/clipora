@@ -85,7 +85,8 @@ describe('buildExportPlan', () => {
     const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
     expect(graph).toContain('[0:v]trim=start=0.000:end=5.000');
     expect(graph).toContain('[1:v]trim=start=0.000:end=5.000');
-    expect(graph).toContain('concat=n=2:v=1:a=1[outv][outa]');
+    expect(graph).toContain('[v0][v1]concat=n=2:v=1:a=0[jv1]');
+    expect(graph).toContain('[a0][a1]concat=n=2:v=0:a=1[ja1]');
   });
 
   it('writes a repeated source only once and reuses its name', () => {
@@ -158,8 +159,7 @@ describe('text overlays in the export', () => {
   it('composites the overlay over the joined sequence with a time window', () => {
     const plan = buildExportPlan([clip()], [asset()], '16:9', { overlays: [overlay] });
     const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
-    expect(graph).toContain('concat=n=1:v=1:a=1[catv][outa]');
-    expect(graph).toContain("[catv][1:v]overlay=0:0:enable='between(t,1.000,4.000)'[outv]");
+    expect(graph).toContain("[v0][1:v]overlay=0:0:enable='between(t,1.000,4.000)'[txt0]");
   });
 
   it('chains several overlays in order', () => {
@@ -168,15 +168,15 @@ describe('text overlays in the export', () => {
       overlays: [overlay, second],
     });
     const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
-    expect(graph).toContain("[catv][1:v]overlay=0:0:enable='between(t,1.000,4.000)'[txt0]");
-    expect(graph).toContain("[txt0][2:v]overlay=0:0:enable='between(t,5.000,7.000)'[outv]");
+    expect(graph).toContain("[v0][1:v]overlay=0:0:enable='between(t,1.000,4.000)'[txt0]");
+    expect(graph).toContain("[txt0][2:v]overlay=0:0:enable='between(t,5.000,7.000)'[txt1]");
   });
 
   it('leaves the graph untouched when there is no text', () => {
     const plan = buildExportPlan([clip()], [asset()], '16:9');
     const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
-    expect(graph).toContain('concat=n=1:v=1:a=1[outv][outa]');
     expect(graph).not.toContain('overlay=');
+    expect(graph).not.toContain('concat=');
     expect(plan.overlayInputs).toHaveLength(0);
   });
 
@@ -237,7 +237,7 @@ describe('background music', () => {
   it('leaves the audio alone when there is no music', () => {
     const plan = buildExportPlan([clip()], [asset(), audioAsset], '16:9');
     expect(plan.musicInput).toBeNull();
-    expect(plan.args).toContain('[outa]');
+    expect(plan.args).toContain('[a0]');
     expect(plan.args).not.toContain('[aout]');
   });
 });
@@ -282,5 +282,53 @@ describe('looks, clip volume and export presets', () => {
 
     const high = buildExportPlan([clip()], [asset()], '16:9', { quality: 'high' });
     expect(high.args[high.args.indexOf('-crf') + 1]).toBe('18');
+  });
+});
+
+describe('transitions', () => {
+  const second: Clip = { id: 'c2', assetId: 'a1', sourceInSec: 0, sourceOutSec: 5 };
+  const transition = { afterClipId: 'c1', type: 'fade' as const, durationSec: 1 };
+
+  it('uses xfade and acrossfade at a boundary that has one', () => {
+    const plan = buildExportPlan([clip(), second], [asset()], '16:9', {
+      transitions: [transition],
+    });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('[v0][v1]xfade=transition=fade:duration=1.000:offset=4.000[jv1]');
+    expect(graph).toContain('[a0][a1]acrossfade=d=1.000:c1=tri:c2=tri[ja1]');
+  });
+
+  it('cuts instead of fading where there is no transition', () => {
+    const plan = buildExportPlan([clip(), second], [asset()], '16:9');
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('[v0][v1]concat=n=2:v=1:a=0[jv1]');
+    expect(graph).not.toContain('xfade');
+  });
+
+  it('mixes transitions and cuts in the same timeline', () => {
+    const third: Clip = { id: 'c3', assetId: 'a1', sourceInSec: 0, sourceOutSec: 5 };
+    const plan = buildExportPlan([clip(), second, third], [asset()], '16:9', {
+      transitions: [transition],
+    });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('xfade');
+    expect(graph).toContain('[jv1][v2]concat=n=2:v=1:a=0[jv2]');
+  });
+
+  it('never overlaps more than half of either clip', () => {
+    const short: Clip = { id: 'c2', assetId: 'a1', sourceInSec: 0, sourceOutSec: 0.8 };
+    const plan = buildExportPlan([clip(), short], [asset()], '16:9', {
+      transitions: [{ ...transition, durationSec: 5 }],
+    });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('duration=0.400');
+  });
+
+  it('writes the chosen type into the filter', () => {
+    const plan = buildExportPlan([clip(), second], [asset()], '16:9', {
+      transitions: [{ ...transition, type: 'wipeleft' }],
+    });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('xfade=transition=wipeleft');
   });
 });

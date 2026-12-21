@@ -42,6 +42,7 @@ export function useExport() {
   const projectName = useEditorStore((s) => s.projectName);
   const overlays = useEditorStore((s) => s.overlays);
   const music = useEditorStore((s) => s.music);
+  const transitions = useEditorStore((s) => s.transitions);
 
   const [phase, setPhase] = useState<ExportPhase>('idle');
   const [progress, setProgress] = useState(0);
@@ -103,6 +104,7 @@ export function useExport() {
         outputName,
         overlays,
         music,
+        transitions,
         ...settings,
       });
     } catch (buildError) {
@@ -156,6 +158,7 @@ export function useExport() {
         audioById,
         overlays,
         music,
+        transitions,
         ...settings,
       });
       logs.length = 0;
@@ -216,7 +219,7 @@ export function useExport() {
       setPhase('error');
     }
     },
-    [aspectRatio, assets, clips, music, overlays, projectName, releaseResult],
+    [aspectRatio, assets, clips, music, overlays, projectName, transitions, releaseResult],
   );
 
   return { phase, progress, error, result, start, cancel, reset };

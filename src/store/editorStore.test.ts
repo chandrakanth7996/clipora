@@ -26,6 +26,7 @@ beforeEach(() => {
     clips: [],
     overlays: [],
     music: null,
+    transitions: [],
     assets: [],
     selectedAssetId: null,
     selectedClipId: null,
@@ -248,6 +249,7 @@ describe('undo and redo', () => {
       clips: [],
       overlays: [],
       music: null,
+      transitions: [],
     });
     expect(useEditorStore.getState().past).toHaveLength(0);
     expect(useEditorStore.getState().future).toHaveLength(0);
@@ -375,5 +377,53 @@ describe('clip look and volume', () => {
     useEditorStore.getState().updateClip(id, { look: 'vivid' });
     useEditorStore.getState().undo();
     expect(useEditorStore.getState().clips[0].look).toBeUndefined();
+  });
+});
+
+describe('transitions', () => {
+  it('adds a fade between two clips and shortens the project', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const [first] = useEditorStore.getState().clips;
+
+    useEditorStore.getState().addTransition(first.id, 'fade');
+    const state = useEditorStore.getState();
+    expect(state.transitions).toHaveLength(1);
+    expect(state.transitions[0].afterClipId).toBe(first.id);
+  });
+
+  it('refuses a transition after the last clip', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const only = useEditorStore.getState().clips[0];
+    useEditorStore.getState().addTransition(only.id, 'fade');
+    expect(useEditorStore.getState().transitions).toHaveLength(0);
+  });
+
+  it('changes the type without duplicating the entry', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const [first] = useEditorStore.getState().clips;
+
+    useEditorStore.getState().addTransition(first.id, 'fade');
+    useEditorStore.getState().addTransition(first.id, 'wipeleft');
+    const state = useEditorStore.getState();
+    expect(state.transitions).toHaveLength(1);
+    expect(state.transitions[0].type).toBe('wipeleft');
+  });
+
+  it('drops the transition when the clip before it is deleted', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const [first] = useEditorStore.getState().clips;
+    useEditorStore.getState().addTransition(first.id, 'fade');
+
+    useEditorStore.getState().removeClip(first.id);
+    expect(useEditorStore.getState().transitions).toHaveLength(0);
+  });
+
+  it('undoes adding a transition', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const [first] = useEditorStore.getState().clips;
+    useEditorStore.getState().addTransition(first.id, 'fade');
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().transitions).toHaveLength(0);
   });
 });

@@ -29,6 +29,7 @@ function renderBlock(overrides: Partial<Parameters<typeof ClipBlock>[0]> = {}) {
   const props = {
     clip,
     asset,
+    leftPercent: 0,
     widthPercent: 50,
     selected: false,
     dragging: false,

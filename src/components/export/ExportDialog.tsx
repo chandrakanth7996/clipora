@@ -31,6 +31,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
   const clips = useEditorStore((s) => s.clips);
   const assets = useEditorStore((s) => s.assets);
   const aspectRatio = useEditorStore((s) => s.aspectRatio);
+  const transitions = useEditorStore((s) => s.transitions);
 
   const { phase, progress, error, result, start, cancel, reset } = useExport();
 
@@ -44,7 +45,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     const { width, height } = outputDimensions(aspectRatio, assets, resolution);
     const problems = (() => {
       try {
-        buildExportPlan(clips, assets, aspectRatio, { resolution, quality });
+        buildExportPlan(clips, assets, aspectRatio, { resolution, quality, transitions });
         return null;
       } catch (buildError) {
         return buildError instanceof Error ? buildError.message : 'Cannot export.';
@@ -53,11 +54,11 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     return {
       width,
       height,
-      duration: projectDuration(clips),
+      duration: projectDuration(clips, transitions),
       problems,
       load: estimateExportLoad(clips, assets),
     };
-  }, [aspectRatio, assets, clips, quality, resolution]);
+  }, [aspectRatio, assets, clips, quality, resolution, transitions]);
 
   useEffect(() => {
     if (!open) return;

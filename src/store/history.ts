@@ -1,4 +1,10 @@
-import type { AspectRatio, Clip, MusicTrack, TextOverlay } from '@/types/project';
+import type {
+  AspectRatio,
+  Clip,
+  MusicTrack,
+  TextOverlay,
+  Transition,
+} from '@/types/project';
 
 /** The part of the project that undo/redo restores. Selection and playhead do not belong here. */
 export interface Snapshot {
@@ -7,6 +13,7 @@ export interface Snapshot {
   clips: Clip[];
   overlays: TextOverlay[];
   music: MusicTrack | null;
+  transitions: Transition[];
 }
 
 export interface HistoryState {
@@ -26,6 +33,7 @@ export function snapshotOf(state: Snapshot): Snapshot {
     clips: state.clips,
     overlays: state.overlays,
     music: state.music,
+    transitions: state.transitions,
   };
 }
 

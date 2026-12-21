@@ -7,6 +7,7 @@ import { cn } from '@/utils/cn';
 interface ClipBlockProps {
   clip: Clip;
   asset: MediaAsset | undefined;
+  leftPercent: number;
   widthPercent: number;
   selected: boolean;
   dragging: boolean;
@@ -19,6 +20,7 @@ interface ClipBlockProps {
 export function ClipBlock({
   clip,
   asset,
+  leftPercent,
   widthPercent,
   selected,
   dragging,
@@ -44,9 +46,9 @@ export function ClipBlock({
           onSelect();
         }
       }}
-      style={{ width: `${widthPercent}%` }}
+      style={{ left: `${leftPercent}%`, width: `${widthPercent}%` }}
       className={cn(
-        'group relative h-full shrink-0 px-[3px] py-[3px] transition-opacity',
+        'group absolute inset-y-0 px-[3px] py-[3px] transition-opacity',
         dragging ? 'opacity-45' : 'opacity-100',
       )}
     >

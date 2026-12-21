@@ -6,9 +6,16 @@ import type {
   MediaAsset,
   MusicTrack,
   TextOverlay,
+  Transition,
 } from '@/types/project';
-import { EXPORT_QUALITY, clipVolume, lookFor } from '@/types/project';
-import { clipDuration, projectDuration } from '@/types/project';
+import {
+  EXPORT_QUALITY,
+  clipDuration,
+  clipVolume,
+  lookFor,
+  projectDuration,
+  transitionAfter,
+} from '@/types/project';
 
 export interface ExportInput {
   /** File name inside the FFmpeg virtual filesystem. */
@@ -112,6 +119,8 @@ export interface PlanOptions {
   overlays?: TextOverlay[];
   /** Background music, mixed under the clip audio. */
   music?: MusicTrack | null;
+  /** Boundaries that overlap instead of cutting. */
+  transitions?: Transition[];
   /** Caps the output height. 'auto' follows the sources, up to 1080. */
   resolution?: ExportResolution;
   /** libx264 constant rate factor. */
@@ -130,6 +139,7 @@ export function buildExportPlan(
     (overlay) => overlay.endTime > overlay.startTime,
   );
   const music = options.music ?? null;
+  const transitions = options.transitions ?? [];
   if (clips.length === 0) {
     throw new Error('There is nothing on the timeline to export.');
   }
@@ -215,16 +225,56 @@ export function buildExportPlan(
   // Loop the music so a 30-second track covers a two-minute project.
   if (musicInput) args.push('-stream_loop', '-1', '-i', musicInput.name);
 
-  const joined = clips.map((_, index) => `[v${index}][a${index}]`).join('');
-  const concatTarget = overlays.length > 0 ? 'catv' : 'outv';
-  filters.push(`${joined}concat=n=${clips.length}:v=1:a=1[${concatTarget}][outa]`);
+  // Join the clips. A boundary with a transition uses xfade/acrossfade, which
+  // overlaps the two clips and shortens the result; a boundary without one is a
+  // hard cut, joined pairwise with concat. Doing it pairwise lets transitions
+  // and cuts coexist in the same timeline.
+  const overlaps = clips.map((clip, index) =>
+    index === clips.length - 1
+      ? 0
+      : Math.min(
+          transitionAfter(transitions, clip.id),
+          clipDuration(clip) / 2,
+          clipDuration(clips[index + 1]) / 2,
+        ),
+  );
+
+  let videoLabel = 'v0';
+  let audioLabel = 'a0';
+  let accumulated = clipDuration(clips[0]);
+
+  for (let index = 1; index < clips.length; index += 1) {
+    const overlap = overlaps[index - 1];
+    const videoOut = `jv${index}`;
+    const audioOut = `ja${index}`;
+
+    if (overlap > 0) {
+      const type =
+        transitions.find((item) => item.afterClipId === clips[index - 1].id)?.type ?? 'fade';
+      const offset = Math.max(0, accumulated - overlap);
+      filters.push(
+        `[${videoLabel}][v${index}]xfade=transition=${type}:duration=${overlap.toFixed(3)}:offset=${offset.toFixed(3)}[${videoOut}]`,
+      );
+      filters.push(
+        `[${audioLabel}][a${index}]acrossfade=d=${overlap.toFixed(3)}:c1=tri:c2=tri[${audioOut}]`,
+      );
+      accumulated = accumulated + clipDuration(clips[index]) - overlap;
+    } else {
+      filters.push(`[${videoLabel}][v${index}]concat=n=2:v=1:a=0[${videoOut}]`);
+      filters.push(`[${audioLabel}][a${index}]concat=n=2:v=0:a=1[${audioOut}]`);
+      accumulated += clipDuration(clips[index]);
+    }
+
+    videoLabel = videoOut;
+    audioLabel = audioOut;
+  }
 
   // Each overlay is a full-frame transparent PNG drawn by the same canvas code
   // the preview uses, so the export cannot disagree with what was on screen.
-  let previous = concatTarget;
+  let previous = videoLabel;
   overlays.forEach((overlay, index) => {
     const inputIndex = clips.length + index;
-    const label = index === overlays.length - 1 ? 'outv' : `txt${index}`;
+    const label = `txt${index}`;
     const start = overlay.startTime.toFixed(3);
     const end = overlay.endTime.toFixed(3);
     filters.push(
@@ -233,7 +283,7 @@ export function buildExportPlan(
     previous = label;
   });
 
-  let audioMap = '[outa]';
+  let audioMap = `[${audioLabel}]`;
 
   if (music && musicInput) {
     const total = projectDuration(clips);
@@ -253,7 +303,9 @@ export function buildExportPlan(
     }
     filters.push(`[${musicIndex}:a]${chain.join(',')}[mus]`);
     // normalize=0 keeps the clip audio at full level instead of halving both.
-    filters.push('[outa][mus]amix=inputs=2:duration=first:normalize=0[aout]');
+    filters.push(
+      `[${audioLabel}][mus]amix=inputs=2:duration=first:normalize=0[aout]`,
+    );
     audioMap = '[aout]';
   }
 
@@ -261,7 +313,7 @@ export function buildExportPlan(
     '-filter_complex',
     filters.join(';'),
     '-map',
-    '[outv]',
+    `[${previous}]`,
     '-map',
     audioMap,
     '-c:v',

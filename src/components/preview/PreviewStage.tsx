@@ -12,10 +12,12 @@ export function PreviewStage() {
   const aspectRatio = useEditorStore((s) => s.aspectRatio);
   const setAspectRatio = useEditorStore((s) => s.setAspectRatio);
   const clips = useEditorStore((s) => s.clips);
+  const transitions = useEditorStore((s) => s.transitions);
 
-  const { videoRef, playing, muted, setMuted, toggle, seek } = useTimelinePlayback();
+  const { videoARef, videoBRef, playing, muted, setMuted, toggle, seek } =
+    useTimelinePlayback();
 
-  const total = projectDuration(clips);
+  const total = projectDuration(clips, transitions);
   const hasClips = clips.length > 0;
   const active =
     ASPECT_RATIOS.find((ratio) => ratio.value === aspectRatio) ?? ASPECT_RATIOS[0];
@@ -53,12 +55,28 @@ export function PreviewStage() {
             height: `min(100cqh, calc(100cqw / ${active.ratio}))`,
           }}
         >
+          {/* Two elements: one plays the timeline, the other fades in during a transition. */}
           <video
-            ref={videoRef}
-            className="absolute inset-0 h-full w-full cursor-pointer object-contain"
+            ref={videoARef}
+            data-testid="preview-video-a"
+            className="absolute inset-0 h-full w-full object-contain"
+            style={{ opacity: 1 }}
             playsInline
             muted={muted}
+          />
+          <video
+            ref={videoBRef}
+            data-testid="preview-video-b"
+            className="absolute inset-0 h-full w-full object-contain"
+            style={{ opacity: 0 }}
+            playsInline
+            muted={muted}
+          />
+          <button
+            type="button"
             onClick={toggle}
+            aria-label="Toggle playback on the canvas"
+            className="absolute inset-0 cursor-pointer bg-transparent"
           />
 
           <TextCanvas />

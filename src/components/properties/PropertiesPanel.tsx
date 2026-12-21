@@ -5,6 +5,9 @@ import {
   clipDuration,
   clipVolume,
   LOOKS,
+  MAX_TRANSITION_SEC,
+  MIN_TRANSITION_SEC,
+  TRANSITIONS,
   TEXT_COLORS,
   TEXT_POSITIONS,
 } from '@/types/project';
@@ -72,6 +75,10 @@ export function PropertiesPanel() {
   const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
   const updateOverlay = useEditorStore((s) => s.updateOverlay);
   const updateClip = useEditorStore((s) => s.updateClip);
+  const transitions = useEditorStore((s) => s.transitions);
+  const addTransition = useEditorStore((s) => s.addTransition);
+  const updateTransition = useEditorStore((s) => s.updateTransition);
+  const removeTransition = useEditorStore((s) => s.removeTransition);
   const removeOverlay = useEditorStore((s) => s.removeOverlay);
   const playhead = useEditorStore((s) => s.playhead);
 
@@ -299,6 +306,99 @@ export function PropertiesPanel() {
                 />
               </label>
             ) : null}
+
+            {(() => {
+              const clipIndex = clips.findIndex((item) => item.id === clip.id);
+              const isLast = clipIndex === clips.length - 1;
+              const transition = transitions.find((item) => item.afterClipId === clip.id);
+              const limit = Math.min(
+                MAX_TRANSITION_SEC,
+                Math.min(clipDuration(clip), clipDuration(clips[clipIndex + 1] ?? clip)) / 2,
+              );
+
+              if (isLast) {
+                return (
+                  <p className="mt-3 text-[10px] leading-relaxed text-ink-3/70">
+                    Add a clip after this one to put a transition here.
+                  </p>
+                );
+              }
+
+              return (
+                <>
+                  <p className="mt-3 text-[10px] text-ink-3">Transition to next clip</p>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      data-testid="transition-cut"
+                      aria-pressed={!transition}
+                      onClick={() => removeTransition(clip.id)}
+                      className={cn(
+                        'rounded-md border px-2 py-1 text-[10px] font-medium transition-colors',
+                        !transition
+                          ? 'border-accent/60 bg-accent/20 text-ink'
+                          : 'border-line text-ink-3 hover:text-ink',
+                      )}
+                    >
+                      Cut
+                    </button>
+                    {TRANSITIONS.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        data-testid={`transition-${option.id}`}
+                        aria-pressed={transition?.type === option.id}
+                        onClick={() => addTransition(clip.id, option.id)}
+                        className={cn(
+                          'rounded-md border px-2 py-1 text-[10px] font-medium transition-colors',
+                          transition?.type === option.id
+                            ? 'border-accent/60 bg-accent/20 text-ink'
+                            : 'border-line text-ink-3 hover:text-ink',
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {transition ? (
+                    <label className="mt-2 block text-[10px] text-ink-3">
+                      <span className="flex justify-between">
+                        <span>Duration</span>
+                        <span className="tnum font-mono text-ink-2">
+                          {transition.durationSec.toFixed(1)}s
+                        </span>
+                      </span>
+                      <input
+                        type="range"
+                        aria-label="Transition duration"
+                        min={MIN_TRANSITION_SEC}
+                        max={Math.max(MIN_TRANSITION_SEC, limit)}
+                        step={0.1}
+                        value={Math.min(transition.durationSec, limit)}
+                        onChange={(event) =>
+                          updateTransition(clip.id, {
+                            durationSec: Number(event.target.value),
+                          })
+                        }
+                        className="seek mt-1 w-full"
+                        style={{
+                          '--progress': `${
+                            ((Math.min(transition.durationSec, limit) - MIN_TRANSITION_SEC) /
+                              Math.max(0.1, limit - MIN_TRANSITION_SEC)) *
+                            100
+                          }%`,
+                        } as React.CSSProperties}
+                      />
+                    </label>
+                  ) : null}
+
+                  <p className="mt-1 text-[9px] leading-relaxed text-ink-3/70">
+                    The clips overlap by this much, so the project gets shorter.
+                  </p>
+                </>
+              );
+            })()}
 
             <p className="mt-2 text-[10px] leading-relaxed text-ink-3/80">
               Drag the clip edges on the timeline to trim, or its body to reorder.

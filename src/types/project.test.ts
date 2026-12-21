@@ -6,6 +6,7 @@ import {
   clipStarts,
   clipVolume,
   lookFor,
+  maxTransitionFor,
   musicLevelAt,
   overlayDuration,
   overlayIsActive,
@@ -162,5 +163,39 @@ describe('looks and clip volume', () => {
       expect(found.css.length).toBeGreaterThan(0);
       expect(found.ffmpeg).toBeTruthy();
     }
+  });
+});
+
+describe('transitions and the timeline', () => {
+  const a = clip(0, 5, 'c1');
+  const b = clip(0, 5, 'c2');
+  const t = [{ afterClipId: 'c1', type: 'fade' as const, durationSec: 1 }];
+
+  it('starts the next clip early by the overlap', () => {
+    expect(clipStarts([a, b])).toEqual([0, 5]);
+    expect(clipStarts([a, b], t)).toEqual([0, 4]);
+  });
+
+  it('shortens the project by the overlap', () => {
+    expect(projectDuration([a, b])).toBe(10);
+    expect(projectDuration([a, b], t)).toBe(9);
+  });
+
+  it('finds the right clip inside the overlap', () => {
+    // the overlap runs 4..5 and belongs to the first clip until it ends
+    expect(clipIndexAtTime([a, b], 4.2, t)).toBe(0);
+    expect(clipIndexAtTime([a, b], 5.1, t)).toBe(1);
+  });
+
+  it('never overlaps more than half of the shorter clip', () => {
+    const short = clip(0, 1.2, 'c2');
+    const greedy = [{ afterClipId: 'c1', type: 'fade' as const, durationSec: 5 }];
+    expect(projectDuration([a, short], greedy)).toBeCloseTo(5 + 1.2 - 0.6, 5);
+  });
+
+  it('reports the largest transition a boundary can hold', () => {
+    expect(maxTransitionFor([a, b], 0, [{ afterClipId: 'c1', type: 'fade', durationSec: 2 }])).toBe(2);
+    expect(maxTransitionFor([a, b], 0, [{ afterClipId: 'c1', type: 'fade', durationSec: 9 }])).toBe(2);
+    expect(maxTransitionFor([a], 0, t)).toBe(0);
   });
 });

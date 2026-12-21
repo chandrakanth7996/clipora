@@ -8,7 +8,9 @@ import {
   clamp,
   clipDuration,
   clipIndexAtTime,
+  clipStarts,
   projectDuration,
+  transitionAfter,
 } from '@/types/project';
 import { formatTimecode } from '@/utils/format';
 import { cn } from '@/utils/cn';
@@ -95,13 +97,15 @@ export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps
   const removeClip = useEditorStore((s) => s.removeClip);
   const appendClip = useEditorStore((s) => s.appendClip);
   const addOverlay = useEditorStore((s) => s.addOverlay);
+  const transitions = useEditorStore((s) => s.transitions);
   const setPlayhead = useEditorStore((s) => s.setPlayhead);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
 
-  const total = projectDuration(clips);
+  const total = projectDuration(clips, transitions);
+  const starts = clipStarts(clips, transitions);
   const step = tickStep(Math.max(total, 1));
   const ticks: number[] = [];
   for (let time = 0; time <= total + 0.001; time += step) ticks.push(time);
@@ -136,7 +140,7 @@ export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps
         const rect = trackRef.current?.getBoundingClientRect();
         if (!rect || rect.width === 0) return;
         const list = state.clips;
-        const totalNow = projectDuration(list);
+        const totalNow = projectDuration(list, state.transitions);
         const time = clamp(
           ((event.clientX - rect.left) / rect.width) * totalNow,
           0,
@@ -230,6 +234,21 @@ export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps
             className="relative min-h-0 flex-1 px-2 py-1.5"
             ref={trackRef}
           >
+            {clips.slice(0, -1).map((clip, index) => {
+              const overlap = transitionAfter(transitions, clip.id);
+              if (overlap <= 0 || total <= 0) return null;
+              const boundary = ((starts[index + 1] + overlap / 2) / total) * 100;
+              return (
+                <span
+                  key={`transition-${clip.id}`}
+                  data-transition-marker={clip.id}
+                  title={`Transition · ${overlap.toFixed(1)}s`}
+                  className="pointer-events-none absolute inset-y-2 z-10 w-[3px] -translate-x-1/2 rounded-full bg-warn"
+                  style={{ left: `${boundary}%` }}
+                />
+              );
+            })}
+
             <PlayheadLine total={total} />
 
             {clips.length === 0 ? (
@@ -239,12 +258,13 @@ export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps
                 </p>
               </div>
             ) : (
-              <div className="flex h-full">
+              <div className="relative h-full">
                 {clips.map((clip, index) => (
                   <ClipBlock
                     key={clip.id}
                     clip={clip}
                     asset={assets.find((asset) => asset.id === clip.assetId)}
+                    leftPercent={(starts[index] / total) * 100}
                     widthPercent={(clipDuration(clip) / total) * 100}
                     selected={clip.id === selectedClipId}
                     dragging={drag?.mode === 'move' && drag.clipId === clip.id}

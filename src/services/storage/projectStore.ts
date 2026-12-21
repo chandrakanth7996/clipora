@@ -1,4 +1,11 @@
-import type { AspectRatio, Clip, MediaAsset, MusicTrack, TextOverlay } from '@/types/project';
+import type {
+  AspectRatio,
+  Clip,
+  MediaAsset,
+  MusicTrack,
+  TextOverlay,
+  Transition,
+} from '@/types/project';
 
 const DB_NAME = 'clipora';
 const DB_VERSION = 1;
@@ -28,6 +35,7 @@ export interface StoredProject {
   /** Optional so projects saved before text existed still load. */
   overlays?: TextOverlay[];
   music?: MusicTrack | null;
+  transitions?: Transition[];
   assets: StoredAsset[];
   mediaSaved: boolean;
 }

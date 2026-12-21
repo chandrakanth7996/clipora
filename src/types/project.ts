@@ -55,6 +55,50 @@ export interface Clip {
 
 export type LookId = 'none' | 'warm' | 'cool' | 'mono' | 'vivid' | 'fade';
 
+export type TransitionType = 'fade' | 'wipeleft' | 'slideleft';
+
+export interface Transition {
+  /** The clip this transition sits after. It joins that clip to the next one. */
+  afterClipId: string;
+  type: TransitionType;
+  durationSec: number;
+}
+
+export const TRANSITIONS: ReadonlyArray<{ id: TransitionType; label: string }> = [
+  { id: 'fade', label: 'Fade' },
+  { id: 'wipeleft', label: 'Wipe' },
+  { id: 'slideleft', label: 'Slide' },
+];
+
+export const DEFAULT_TRANSITION_SEC = 0.6;
+export const MIN_TRANSITION_SEC = 0.2;
+export const MAX_TRANSITION_SEC = 2;
+
+/**
+ * A transition may never eat more than half of either neighbouring clip,
+ * otherwise the overlap would swallow a clip entirely.
+ */
+export function maxTransitionFor(
+  clips: Clip[],
+  index: number,
+  transitions: Transition[],
+): number {
+  const current = clips[index];
+  const next = clips[index + 1];
+  if (!current || !next) return 0;
+  const limit = Math.min(clipDuration(current), clipDuration(next)) / 2;
+  const configured = transitions.find((item) => item.afterClipId === current.id);
+  const wanted = configured?.durationSec ?? 0;
+  return Math.max(0, Math.min(wanted, limit, MAX_TRANSITION_SEC));
+}
+
+export function transitionAfter(
+  transitions: Transition[],
+  clipId: string,
+): number {
+  return transitions.find((item) => item.afterClipId === clipId)?.durationSec ?? 0;
+}
+
 export interface Look {
   id: LookId;
   label: string;
@@ -212,31 +256,56 @@ export function clipTimelineStart(clips: Clip[], index: number): number {
   return clips.slice(0, index).reduce((sum, c) => sum + clipDuration(c), 0);
 }
 
-export function projectDuration(clips: Clip[]): number {
-  return clips.reduce((sum, c) => sum + clipDuration(c), 0);
+export function projectDuration(
+  clips: Clip[],
+  transitions: Transition[] = [],
+): number {
+  if (clips.length === 0) return 0;
+  const starts = clipStarts(clips, transitions);
+  const last = clips.length - 1;
+  return starts[last] + clipDuration(clips[last]);
 }
 
 /** Shortest clip we allow, so a trim can never collapse a clip to nothing. */
 export const MIN_CLIP_DURATION = 0.1;
 
-/** Timeline start of every clip, in order. Derived, never stored. */
-export function clipStarts(clips: Clip[]): number[] {
+/**
+ * Timeline start of every clip, in order. Derived, never stored.
+ *
+ * A transition makes the next clip start early: the two overlap for its
+ * duration, which is why the project gets shorter when one is added.
+ */
+export function clipStarts(
+  clips: Clip[],
+  transitions: Transition[] = [],
+): number[] {
   const starts: number[] = [];
   let elapsed = 0;
-  for (const clip of clips) {
+
+  clips.forEach((clip, index) => {
     starts.push(elapsed);
     elapsed += clipDuration(clip);
-  }
+    if (index < clips.length - 1) {
+      elapsed -= Math.min(
+        transitionAfter(transitions, clip.id),
+        clipDuration(clip) / 2,
+        clipDuration(clips[index + 1]) / 2,
+      );
+    }
+  });
+
   return starts;
 }
 
 /** Which clip is under a given timeline time. */
-export function clipIndexAtTime(clips: Clip[], time: number): number {
-  let elapsed = 0;
+export function clipIndexAtTime(
+  clips: Clip[],
+  time: number,
+  transitions: Transition[] = [],
+): number {
+  const starts = clipStarts(clips, transitions);
   for (let index = 0; index < clips.length; index += 1) {
-    const duration = clipDuration(clips[index]);
-    if (time < elapsed + duration) return index;
-    elapsed += duration;
+    if (time < starts[index] + clipDuration(clips[index])) return index;
   }
   return Math.max(0, clips.length - 1);
 }

@@ -9,7 +9,11 @@ import {
   type Project,
   type TextOverlay,
   type MusicTrack,
+  type Transition,
+  type TransitionType,
   DEFAULT_MUSIC_VOLUME,
+  DEFAULT_TRANSITION_SEC,
+  maxTransitionFor,
 } from '@/types/project';
 import {
   canRedo,
@@ -28,6 +32,7 @@ interface EditorState extends HistoryState {
   assets: MediaAsset[];
   overlays: TextOverlay[];
   music: MusicTrack | null;
+  transitions: Transition[];
   selectedAssetId: string | null;
   selectedClipId: string | null;
   selectedOverlayId: string | null;
@@ -52,6 +57,10 @@ interface EditorState extends HistoryState {
   moveClip: (fromIndex: number, toIndex: number) => void;
   selectClip: (id: string | null) => void;
   setPlayhead: (time: number) => void;
+
+  addTransition: (afterClipId: string, type?: TransitionType) => void;
+  updateTransition: (afterClipId: string, patch: Partial<Omit<Transition, 'afterClipId'>>) => void;
+  removeTransition: (afterClipId: string) => void;
 
   setMusic: (assetId: string) => void;
   updateMusic: (patch: Partial<Omit<MusicTrack, 'id' | 'assetId'>>) => void;
@@ -101,6 +110,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   clips: [],
   overlays: [],
   music: null,
+  transitions: [],
   assets: [],
   selectedAssetId: null,
   selectedClipId: null,
@@ -155,16 +165,20 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const assets = state.assets.filter((asset) => asset.id !== id);
       const clips = state.clips.filter((clip) => clip.assetId !== id);
 
+      const keptIds = new Set(clips.map((clip) => clip.id));
+      const transitions = state.transitions.filter((item) => keptIds.has(item.afterClipId));
+
       return {
         assets,
         clips,
+        transitions,
         selectedAssetId:
           state.selectedAssetId === id ? (assets[0]?.id ?? null) : state.selectedAssetId,
         selectedClipId:
           state.selectedClipId && clips.some((clip) => clip.id === state.selectedClipId)
             ? state.selectedClipId
             : (clips[0]?.id ?? null),
-        playhead: Math.min(state.playhead, projectDuration(clips)),
+        playhead: Math.min(state.playhead, projectDuration(clips, state.transitions)),
         ...record(state, 'remove-asset'),
       };
     }),
@@ -198,7 +212,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       );
       return {
         clips,
-        playhead: Math.min(state.playhead, projectDuration(clips)),
+        playhead: Math.min(state.playhead, projectDuration(clips, state.transitions)),
         ...record(state, `trim:${clipId}`),
       };
     }),
@@ -230,8 +244,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           const right: Clip = { ...clip, id: crypto.randomUUID(), sourceInSec: cutAt };
           const clips = [...state.clips];
           clips.splice(index, 1, left, right);
+
+          // The old boundary no longer exists: the transition followed the
+          // clip that has just been cut in two.
+          const transitions = state.transitions
+            .filter((item) => item.afterClipId !== clip.id)
+            .map((item) =>
+              item.afterClipId === clip.id ? { ...item, afterClipId: right.id } : item,
+            );
+
           return {
             clips,
+            transitions,
             selectedClipId: right.id,
             ...record(state, 'split'),
           };
@@ -244,11 +268,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   removeClip: (clipId) =>
     set((state) => {
       const clips = state.clips.filter((clip) => clip.id !== clipId);
+      const kept = new Set(clips.map((clip) => clip.id));
+      // A transition lives on the boundary after a clip; with that clip gone
+      // the boundary is gone too.
+      const transitions = state.transitions.filter((item) => kept.has(item.afterClipId));
+
       return {
         clips,
+        transitions,
         selectedClipId:
           state.selectedClipId === clipId ? (clips[0]?.id ?? null) : state.selectedClipId,
-        playhead: Math.min(state.playhead, projectDuration(clips)),
+        playhead: Math.min(state.playhead, projectDuration(clips, state.transitions)),
         ...record(state, 'remove-clip'),
       };
     }),
@@ -272,6 +302,41 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   selectClip: (selectedClipId) => set({ selectedClipId }),
   setPlayhead: (playhead) => set({ playhead }),
+
+  addTransition: (afterClipId, type = 'fade') =>
+    set((state) => {
+      const index = state.clips.findIndex((clip) => clip.id === afterClipId);
+      if (index === -1 || index === state.clips.length - 1) return state;
+
+      const existing = state.transitions.find((item) => item.afterClipId === afterClipId);
+      const wanted = { ...(existing ?? { afterClipId, type, durationSec: DEFAULT_TRANSITION_SEC }) };
+      wanted.type = type;
+
+      const limit = maxTransitionFor(state.clips, index, [wanted]);
+      if (limit <= 0) return state;
+
+      const transitions = existing
+        ? state.transitions.map((item) =>
+            item.afterClipId === afterClipId ? { ...item, type } : item,
+          )
+        : [...state.transitions, wanted];
+
+      return { transitions, ...record(state, `transition:${afterClipId}`) };
+    }),
+
+  updateTransition: (afterClipId, patch) =>
+    set((state) => ({
+      transitions: state.transitions.map((item) =>
+        item.afterClipId === afterClipId ? { ...item, ...patch } : item,
+      ),
+      ...record(state, `transition:${afterClipId}`),
+    })),
+
+  removeTransition: (afterClipId) =>
+    set((state) => ({
+      transitions: state.transitions.filter((item) => item.afterClipId !== afterClipId),
+      ...record(state, 'remove-transition'),
+    })),
 
   setMusic: (assetId) =>
     set((state) => {
@@ -373,6 +438,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         clips,
         overlays: previous.overlays,
         music: previous.music,
+        transitions: previous.transitions,
         past: state.past.slice(0, -1),
         future: [current, ...state.future].slice(0, HISTORY_LIMIT),
         lastCommit: null,
@@ -380,7 +446,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           state.selectedClipId && clips.some((clip) => clip.id === state.selectedClipId)
             ? state.selectedClipId
             : (clips[0]?.id ?? null),
-        playhead: Math.min(state.playhead, projectDuration(clips)),
+        playhead: Math.min(state.playhead, projectDuration(clips, state.transitions)),
       };
     }),
 
@@ -398,6 +464,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         clips,
         overlays: next.overlays,
         music: next.music,
+        transitions: next.transitions,
         past: [...state.past, current].slice(-HISTORY_LIMIT),
         future: state.future.slice(1),
         lastCommit: null,
@@ -405,7 +472,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           state.selectedClipId && clips.some((clip) => clip.id === state.selectedClipId)
             ? state.selectedClipId
             : (clips[0]?.id ?? null),
-        playhead: Math.min(state.playhead, projectDuration(clips)),
+        playhead: Math.min(state.playhead, projectDuration(clips, state.transitions)),
       };
     }),
 
@@ -419,6 +486,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       clips: snapshot.clips,
       overlays: snapshot.overlays ?? [],
       music: snapshot.music ?? null,
+      transitions: snapshot.transitions ?? [],
       past: [],
       future: [],
       lastCommit: null,

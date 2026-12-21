@@ -16,6 +16,7 @@ const empty: Snapshot & HistoryState = {
   clips: [],
   overlays: [],
   music: null,
+  transitions: [],
   past: [],
   future: [],
   lastCommit: null,
@@ -29,6 +30,7 @@ describe('snapshotOf', () => {
       clips: [{ id: 'c1', assetId: 'a1', sourceInSec: 0, sourceOutSec: 5 }],
       overlays: [],
       music: null,
+  transitions: [],
     });
     expect(Object.keys(snapshot).sort()).toEqual([
       'aspectRatio',
@@ -36,6 +38,7 @@ describe('snapshotOf', () => {
       'music',
       'overlays',
       'projectName',
+      'transitions',
     ]);
   });
 });

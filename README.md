@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.5.0 — end-to-end tests and browser-support documentation.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.6.0 — transitions.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -113,13 +113,14 @@ npm run test:watch
 npm run test:e2e   # Playwright: builds, serves and drives the real app
 ```
 
-123 unit tests cover the export command builder, the project model, the store's
-clip and history operations, project storage, file validation, formatting, the
-clip block and the error boundary.
+138 unit tests cover the export command builder, the project model and its
+transition maths, the store's clip, history and transition operations, project
+storage, file validation, formatting, the clip block and the error boundary.
 
-9 end-to-end tests drive the built app in a real browser: import, a refused file,
+10 end-to-end tests drive the built app in a real browser: import, a refused file,
 drag-trim, split with undo and redo, delete, adding text and checking the canvas
-actually paints, a full export to a downloadable MP4, and autosave with restore.
+actually paints, adding a transition, a full export to a downloadable MP4, and
+autosave with restore.
 
 The e2e suite needs browsers once:
 
@@ -147,6 +148,21 @@ DOM and once in a filter.
 
 The trade-off: no `drawtext`, so no font file to bundle and no escaping rules to
 get wrong, but one PNG per overlay held in memory during the encode.
+
+## Transitions
+
+A transition sits on the boundary after a clip and joins it to the next one.
+Fade, Wipe and Slide, 0.2–2 seconds, never more than half of either clip.
+
+The important consequence: **the clips overlap**, so adding a transition makes
+the project shorter by its duration. That is how `xfade` works and how every
+real editor behaves, and it means the timeline maths — clip starts, total
+duration, which clip is under the playhead — all take the overlaps into account.
+
+The preview uses two stacked `<video>` elements: one plays the timeline, the
+other fades in during the overlap. The export uses `xfade` and `acrossfade` with
+the same offsets. Boundaries without a transition are joined pairwise with
+`concat`, so transitions and hard cuts coexist in one timeline.
 
 ## Looks, volume and export presets
 

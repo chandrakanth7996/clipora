@@ -89,6 +89,7 @@ export function useProjectRestore(): RestoreApi {
       clips: saved.clips.filter((clip) => keptIds.has(clip.assetId)),
       overlays: saved.overlays ?? [],
       music: saved.music ?? null,
+      transitions: saved.transitions ?? [],
     });
 
     setOffer(null);
