@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.6.0 — transitions.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.7.0 — production readiness: documentation reconciled, CI, privacy test.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -117,10 +117,10 @@ npm run test:e2e   # Playwright: builds, serves and drives the real app
 transition maths, the store's clip, history and transition operations, project
 storage, file validation, formatting, the clip block and the error boundary.
 
-10 end-to-end tests drive the built app in a real browser: import, a refused file,
+11 end-to-end tests drive the built app in a real browser: import, a refused file,
 drag-trim, split with undo and redo, delete, adding text and checking the canvas
 actually paints, adding a transition, a full export to a downloadable MP4, and
-autosave with restore.
+autosave with restore, and a privacy check that no media leaves the origin.
 
 The e2e suite needs browsers once:
 
@@ -176,9 +176,8 @@ are close, not equal — a CSS filter cannot express exactly what `eq` does. The
 inspector says so. Everything geometric — trim, scale, pad, text, transitions of
 volume — stays exact.
 
-Transitions (`xfade`) are deliberately not built yet. They need two video
-sources on screen at once, which the single-element preview cannot do; shipping
-them export-only would break the rule that what you see is what you get.
+Colour is the only approximation in the app; everything else — trim, scale,
+padding, text and transitions — is produced by the same rules in both places.
 
 ## Music
 
@@ -218,11 +217,16 @@ node scripts/copy-ffmpeg-core.mjs
 
 Nothing is uploaded: the core is served from your own origin, and the video bytes only move between the page and a Web Worker.
 
-## Known limits (v1 target)
+## Known limits
 
-- Files up to roughly 5 minutes or 300 MB. The wasm memory ceiling is about 2 GB.
-- Desktop browsers only: Chrome 100+, Edge 100+, Firefox 115+. Safari 16.4+ is best-effort.
-- Single video track. No text, music, transitions or filters in v1 — those are Phase 2.
+- Files up to roughly 5 minutes or 300 MB. The wasm memory ceiling is about 2 GB;
+  the export dialog warns past 350 MB and refuses past 800 MB.
+- Desktop browsers only: Chrome 100+, Edge 100+, Firefox 115+, Safari 16.4+.
+  Only Chromium is verified — see [docs/BROWSER-SUPPORT.md](docs/BROWSER-SUPPORT.md).
+- Single video track, one text lane, one music track. No image overlays, no
+  multi-track compositing, no keyframes, no captions.
+- Colour looks are approximated in the preview (CSS) versus the export (FFmpeg).
+- The preview runs at whatever the source decodes at; there is no proxy media.
 
 ## Deploying
 

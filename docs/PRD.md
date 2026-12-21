@@ -4,9 +4,9 @@
 |---|---|
 | Product | Clipora |
 | Document | Product Requirements Document (PRD) |
-| Version | 1.2 |
+| Version | 1.3 |
 | Date | 20 December 2026 |
-| Status | Approved for build — source of truth for the MVP |
+| Status | Living document. Section 2.6 records what is built; `CHANGELOG.md` records when. |
 | Owner | Chandu G |
 | Repository | `docs/PRD.md` |
 | Related documents | `SRS.md`, `ARCHITECTURE.md`, `TEST_PLAN.md`, `DEPLOYMENT.md` |
@@ -53,6 +53,36 @@ Clipora does not compete with CapCut, Premiere Pro or DaVinci Resolve on capabil
 
 ---
 
+## 2.6 What is actually built
+
+The MVP in this document was delivered across milestones 1–6 and then extended.
+`CHANGELOG.md` holds the version-by-version history; this is the current state.
+
+| Capability | State |
+|---|---|
+| Import video, read metadata, poster frame | Built |
+| Trim, split, reorder, delete | Built |
+| Aspect ratio 16:9 / 9:16 / 1:1 | Built |
+| Sequence playback | Built |
+| Text overlays | Built |
+| Background music with volume and fade | Built |
+| Colour looks and per-clip volume | Built |
+| Transitions (fade, wipe, slide) | Built |
+| Export to MP4 with progress, cancel, download | Built |
+| Export resolution and quality presets | Built |
+| Undo/redo | Built |
+| Autosave and project recovery | Built |
+| Export pre-flight memory checks | Built |
+| Error boundary | Built |
+| Accounts, cloud projects, sharing | Not built, not planned before v2 |
+| Image overlays, multiple video tracks | Not built |
+| Keyframes, speed control, captions | Not built |
+| WebCodecs export path | Evaluated, not adopted — see `BROWSER-SUPPORT.md` |
+
+**Verified where?** Chromium only. Firefox and Safari are covered by the same
+Playwright suite but have not been run. That gap is stated in
+`BROWSER-SUPPORT.md` and is the main open risk.
+
 ## 3. Target users
 
 ### 3.1 Primary — the short-form creator
@@ -91,8 +121,8 @@ AI editing, automatic subtitles, background removal, cloud project storage, user
 
 | Decision | Resolution | Rationale |
 |---|---|---|
-| Text overlays in v1 | Deferred to Phase 2 | `drawtext` needs a bundled font, correct escaping and careful placement maths. It is the most failure-prone part of an FFmpeg pipeline and would put the first release at risk. |
-| Background music in v1 | Deferred to Phase 2 | Audio mixing and drift-free sync double the export complexity. The core cut-edit-export loop must be proven first. |
+| Text overlays in v1 | **Shipped in v1.2** | Deferred at first because `drawtext` needs a bundled font and escaping. Solved by rendering text to a transparent PNG in the browser and compositing it with `overlay`, so preview and export share one renderer. |
+| Background music in v1 | **Shipped in v1.3** | Deferred until the cut-edit-export loop was proven. Fixed level with a fade-out; no ducking. |
 | Aspect ratio in v1 | **Included** (FR-07) | One `scale` + `pad` filter chain. Low cost, high value for the primary user. |
 | Backend | None | No accounts, no storage, no server rendering. Nothing for a backend to do. |
 | Desktop app | Deferred | A Tauri wrapper around native FFmpeg is the answer when browser memory limits bind. Not before. |
@@ -172,7 +202,7 @@ The single-thread FFmpeg.wasm build holds the entire input and output in WebAsse
 
 ### 8.2 Single-threaded processing
 
-The single-thread build avoids the cross-origin isolation headers (`COOP`/`COEP`) that multithreading requires, which keeps deployment on Cloudflare Pages simple. The cost is speed.
+The single-thread build avoids the cross-origin isolation headers (`COOP`/`COEP`) that multithreading requires, which keeps deployment simple on any static host. The cost is speed.
 
 **Product consequence:** export is slow. Progress feedback is a Must requirement (FR-10), not a nicety.
 
@@ -310,6 +340,7 @@ Measured manually in v1; no analytics SDK in the MVP.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.3 | 21 Dec 2026 | Reconciled with the implementation: text, music, looks, transitions and autosave are built, so the scope table and roadmap now say so. Section 2.6 records the current state; release history moved to CHANGELOG.md. |
 | 1.2 | 21 Dec 2026 | Host changed from Cloudflare Pages to Vercel: Pages enforces a 25 MiB per-file limit and the 31 MB FFmpeg core cannot be deployed there. No change to scope. |
 | 1.1 | 20 Dec 2026 | Renamed from Subclip to Clipora. No change to scope, requirements or architecture. |
 | 1.0 | 20 Dec 2026 | Initial approved scope. Text overlays and background music deferred to Phase 2; aspect ratio added to v1; backend removed; product named Clipora. |
@@ -325,7 +356,7 @@ Measured manually in v1; no analytics SDK in the MVP.
 | 3 — Editing | Trim, split, reorder, delete, aspect ratio, timeline preview | Timeline preview reflects all edits without exporting |
 | 4 — Export | FFmpeg.wasm worker, progress, cancel, download | A trimmed clip exports and plays elsewhere |
 | 5 — Hardening | Error states, memory warnings, Firefox pass, test suite | All acceptance criteria in section 11 pass |
-| 6 — Launch | Cloudflare Pages deployment, README, feedback path | Public URL serves a working editor over HTTPS |
+| 6 — Launch | Vercel deployment, README, feedback path | Public URL serves a working editor over HTTPS |
 
 ---
 

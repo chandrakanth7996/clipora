@@ -116,6 +116,10 @@ becomes a business, that is the point to move to Pro.
 
 ## What is not deployed
 
-Nothing else is needed — but note what this means: there are no accounts, no
-saved projects and no cloud storage. Closing the tab loses the project. That is
-a deliberate v1 decision, recorded in the PRD.
+Nothing else is needed. There are no accounts and no cloud storage: a project
+lives in the browser's IndexedDB on one machine and is offered back the next time
+that browser opens the site. Closing the tab does not lose it, but clearing site
+data, using private mode, or opening the site on another device does.
+
+Safari evicts site data after seven days without a visit, so the promise is
+weaker there. See [BROWSER-SUPPORT.md](BROWSER-SUPPORT.md).

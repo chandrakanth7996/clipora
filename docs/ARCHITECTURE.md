@@ -45,20 +45,38 @@ The dependency arrow points one way: components → store → services. A servic
 
 **5. All media processing is behind `src/services`.** Components ask for an outcome; they do not build filter graphs.
 
-## What exists in Phase 1
+## What exists today
 
-- Vite + React 19 + TypeScript (strict) + Tailwind CSS v4
-- Editor layout: top bar, media panel, preview stage with aspect-ratio control, timeline, properties panel, status bar
-- `src/types/project.ts` — the domain model and derived-value helpers
-- `src/store/editorStore.ts` — project name, aspect ratio, clip list
-- Placeholder folders for services and features, each with a `.gitkeep`
+- **Import** — video via picker or window-wide drop, audio for the music track,
+  metadata and a poster frame read locally
+- **Timeline** — clips with trim, split, reorder, delete; transitions on the
+  boundaries between them; text overlays on their own lane
+- **Preview** — two stacked `<video>` elements cross-fading at transitions, a
+  canvas text layer, a hidden `<audio>` kept in step with the video
+- **Export** — FFmpeg.wasm in a worker: per-clip trim/scale/pad/look, pairwise
+  `concat` or `xfade`, text composited from browser-rendered PNGs, music mixed
+  with `amix`, progress, cancel, download
+- **State** — Zustand store with an undo history, debounced autosave to
+  IndexedDB (project and media), and a restore offer on the next visit
+- **Quality** — 138 unit tests, 10 Playwright tests, strict TypeScript, ESLint
 
-## What is deliberately absent
+### Layer rules in practice
 
-FFmpeg.wasm, file import, video playback, trim, split, merge, export, IndexedDB persistence, routing, authentication. Each arrives in the milestone named in `PRD.md` section 15.
+| Concern | Lives in | Never |
+|---|---|---|
+| FFmpeg command building | `services/ffmpeg/exportPlan.ts` | touches the DOM |
+| FFmpeg lifecycle | `services/ffmpeg/client.ts` | knows about clips |
+| Text rendering | `services/text/render.ts` | knows about React |
+| Persistence | `services/storage/projectStore.ts` | knows about UI |
+| Playback | `features/timeline/useTimelinePlayback.ts` | builds filter graphs |
+
+The preview and the export both call `services/text/render.ts`. That is
+deliberate: text drawn twice by two different renderers is the classic way these
+apps drift apart.
 
 ## Deferred decisions
 
-- shadcn/ui: not installed in Phase 1. Add with `npx shadcn@latest init` when the first real dialog or form needs it.
+- shadcn/ui: never adopted. The components are hand-built with Tailwind; the
+  dialogs and menus are small enough not to need it.
 - Router: not installed. The app is one screen. Add when a landing page or project list appears.
 - Testing: Vitest and Playwright arrive in Milestone 5.
