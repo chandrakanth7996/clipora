@@ -300,7 +300,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return { clips, ...record(state, 'move') };
     }),
 
-  selectClip: (selectedClipId) => set({ selectedClipId }),
+  selectClip: (selectedClipId) =>
+    set({ selectedClipId, selectedOverlayId: selectedClipId ? null : undefined }),
   setPlayhead: (playhead) => set({ playhead }),
 
   addTransition: (afterClipId, type = 'fade') =>

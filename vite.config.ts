@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.8.0';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

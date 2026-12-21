@@ -7,45 +7,22 @@ import { PreviewStage } from '@/components/preview/PreviewStage';
 import { PropertiesPanel } from '@/components/properties/PropertiesPanel';
 import { Timeline } from '@/components/timeline/Timeline';
 import { TopBar } from '@/components/toolbar/TopBar';
-import { useAutosave, type AutosaveStatus } from '@/features/project/useAutosave';
+import { useAutosave } from '@/features/project/useAutosave';
 import { useProjectRestore } from '@/features/project/useProjectRestore';
 import { useVideoImport } from '@/features/video-import/useVideoImport';
-import { cn } from '@/utils/cn';
 import { usePersistentNumber } from '@/hooks/usePersistentNumber';
 
 const TIMELINE_COLLAPSED = 40;
 
-const AUTOSAVE_LABEL: Record<AutosaveStatus, string | null> = {
-  idle: null,
-  saving: 'Saving…',
-  full: 'Saved on this device',
-  'structure-only': 'Saved without media — the files were too large',
-  failed: 'Not saved',
-};
-
-function StatusBar({ autosave }: { autosave: AutosaveStatus }) {
+function StatusBar() {
   const built = new Date(__BUILD_TIME__);
   const stamp = `${built.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-  const label = AUTOSAVE_LABEL[autosave];
 
   return (
     <footer className="flex h-6 shrink-0 items-center justify-between px-2 text-[10px] text-ink-3">
       <span className="flex items-center gap-1.5">
         <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
-        v1.7.1 · Production readiness — everything runs on this device
-        {label ? (
-          <>
-            <span className="text-ink-3/50">·</span>
-            <span
-              className={cn(
-                autosave === 'failed' && 'text-bad',
-                autosave === 'structure-only' && 'text-warn',
-              )}
-            >
-              {label}
-            </span>
-          </>
-        ) : null}
+        Clipora 1.8 · everything runs on this device
       </span>
       <span className="tnum font-mono">
         v{__APP_VERSION__} · build {stamp}
@@ -132,7 +109,7 @@ export function EditorLayout() {
         />
       ) : null}
 
-      <TopBar />
+      <TopBar autosave={autosave} />
 
       <div className="flex min-h-0 flex-1 gap-0">
         <div style={{ width: libraryWidth }} className="min-w-0 shrink-0">
@@ -153,7 +130,6 @@ export function EditorLayout() {
 
           <Splitter
             axis="y"
-            inverted
             value={timelineHeight}
             min={TIMELINE_COLLAPSED}
             max={Math.round(viewportHeight * 0.62)}
@@ -189,7 +165,7 @@ export function EditorLayout() {
         </div>
       </div>
 
-      <StatusBar autosave={autosave} />
+      <StatusBar />
 
       {dragging ? (
         <div className="animate-in fixed inset-0 z-50 grid place-items-center bg-surface-0/70 p-10 backdrop-blur-md">

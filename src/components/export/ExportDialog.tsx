@@ -74,14 +74,14 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
   const percent = Math.round(progress * 100);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/65 p-6 backdrop-blur-md">
+    <div className="fade-in fixed inset-0 z-50 grid place-items-center bg-ink/30 p-6 backdrop-blur-[3px]">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Export video"
-        className="animate-in w-[27rem] overflow-hidden rounded-2xl border border-line bg-surface-1 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.95)]"
+        className="rise-in w-[27rem] overflow-hidden rounded-2xl border border-line bg-surface-1 shadow-[var(--shadow-pop)]"
       >
-        <header className="flex items-center justify-between px-4 py-3">
+        <header className="flex items-center justify-between border-b border-line px-4 py-3">
           <div>
             <h2 className="text-[13px] font-semibold text-ink">Export video</h2>
             <p className="text-[10px] text-ink-3">
@@ -130,8 +130,8 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
                     className={cn(
                       'flex-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
                       resolution === value
-                        ? 'border-accent/60 bg-accent/20 text-ink'
-                        : 'border-line text-ink-3 hover:text-ink',
+                        ? 'border-accent/50 bg-accent-soft text-accent'
+                        : 'border-line text-ink-3 hover:border-line-strong hover:text-ink',
                     )}
                   >
                     {label}
@@ -153,8 +153,8 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
                     className={cn(
                       'flex-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
                       quality === value
-                        ? 'border-accent/60 bg-accent/20 text-ink'
-                        : 'border-line text-ink-3 hover:text-ink',
+                        ? 'border-accent/50 bg-accent-soft text-accent'
+                        : 'border-line text-ink-3 hover:border-line-strong hover:text-ink',
                     )}
                   >
                     {EXPORT_QUALITY[value].label}
@@ -230,7 +230,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
           ) : null}
         </div>
 
-        <footer className="flex items-center justify-end gap-2 border-t border-line bg-black/20 px-4 py-3">
+        <footer className="flex items-center justify-end gap-2 border-t border-line bg-surface-2/50 px-4 py-3">
           {phase === 'done' && result ? (
             <>
               <button

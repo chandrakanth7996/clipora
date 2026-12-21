@@ -4,45 +4,7 @@ import { ingestAudioFile } from '@/services/media/ingestAudio';
 import { ACCEPT_AUDIO_ATTRIBUTE } from '@/services/media/validate';
 import { useEditorStore } from '@/store/editorStore';
 import { formatTimecode } from '@/utils/format';
-
-function Slider({
-  label,
-  value,
-  min,
-  max,
-  step,
-  display,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  display: string;
-  onChange: (value: number) => void;
-}) {
-  const percent = ((value - min) / (max - min)) * 100;
-  return (
-    <label className="mt-2 block text-[10px] text-ink-3">
-      <span className="flex justify-between">
-        <span>{label}</span>
-        <span className="tnum font-mono text-ink-2">{display}</span>
-      </span>
-      <input
-        type="range"
-        aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="seek mt-1 w-full"
-        style={{ '--progress': `${percent}%` } as React.CSSProperties}
-      />
-    </label>
-  );
-}
+import { Slider } from '@/components/properties/Slider';
 
 export function MusicSection() {
   const music = useEditorStore((s) => s.music);
@@ -73,10 +35,10 @@ export function MusicSection() {
   };
 
   return (
-    <section className="border-b border-line px-3 py-2.5">
-      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-ink-3">
+    <section className="border-t border-line px-3.5 py-3">
+      <h3 className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-ink-3">
         Music
-      </p>
+      </h3>
 
       <input
         ref={inputRef}
@@ -92,13 +54,13 @@ export function MusicSection() {
 
       {music && asset ? (
         <>
-          <div className="flex items-center gap-2 rounded-lg bg-black/25 px-2 py-1.5">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded bg-warn/15 text-warn">
-              <MusicIcon width={12} height={12} />
+          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2/70 p-2">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo/10 text-indigo">
+              <MusicIcon width={14} height={14} />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[11.5px] font-medium text-ink">{asset.name}</p>
-              <p className="tnum font-mono text-[10px] text-ink-3">
+              <p className="truncate text-[12px] font-medium text-ink">{asset.name}</p>
+              <p className="tnum font-mono text-[10.5px] text-ink-3">
                 {formatTimecode(asset.durationSec)}
               </p>
             </div>
@@ -107,9 +69,9 @@ export function MusicSection() {
               onClick={removeMusic}
               title="Remove the music"
               aria-label="Remove the music"
-              className="grid h-6 w-6 place-items-center rounded text-ink-3 transition-colors hover:text-bad"
+              className="grid h-7 w-7 place-items-center rounded-lg text-ink-3 transition-colors hover:bg-surface-1 hover:text-bad"
             >
-              <TrashIcon width={12} height={12} />
+              <TrashIcon width={13} height={13} />
             </button>
           </div>
 
@@ -135,9 +97,9 @@ export function MusicSection() {
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="mt-2 w-full rounded-md border border-line px-2 py-1 text-[11px] font-medium text-ink-3 transition-colors hover:text-ink"
+            className="mt-2 w-full rounded-lg border border-line px-2 py-1.5 text-[11.5px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-2"
           >
-            Replace
+            Replace track
           </button>
         </>
       ) : (
@@ -145,16 +107,16 @@ export function MusicSection() {
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={busy}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line px-2 py-2 text-[11px] font-medium text-ink-2 transition-colors hover:border-warn/50 hover:text-ink disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong px-2 py-2.5 text-[11.5px] font-medium text-ink-2 transition-colors hover:border-accent/50 hover:bg-accent-soft hover:text-accent disabled:opacity-60"
         >
           {busy ? (
             <>
-              <SpinnerIcon width={12} height={12} />
+              <SpinnerIcon width={13} height={13} className="animate-spin" />
               Reading…
             </>
           ) : (
             <>
-              <MusicIcon width={12} height={12} />
+              <MusicIcon width={13} height={13} />
               Add music
             </>
           )}
@@ -162,7 +124,7 @@ export function MusicSection() {
       )}
 
       {error ? (
-        <p className="mt-2 rounded-md border border-warn/25 bg-warn/[0.08] p-1.5 text-[10px] leading-relaxed text-warn/90">
+        <p className="mt-2 rounded-lg border border-warn/30 bg-warn/[0.08] p-2 text-[10.5px] leading-relaxed text-ink-2">
           {error}
         </p>
       ) : null}

@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.7.1 — production readiness: documentation reconciled, CI, privacy test.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.8.0 — premium light interface.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -192,6 +192,18 @@ a later version; a fixed level is predictable and cheap to reason about.
 
 The preview keeps a hidden `<audio>` element in step with the video: the video is
 the master clock and the music corrects itself when it drifts more than 250 ms.
+
+## Design
+
+A light studio: white panels on a warm off-white window, one violet accent, and a
+dark canvas so video colour is judged honestly rather than against a tinted
+surround. Inter Variable throughout, Lucide icons behind a single wrapper that
+fixes stroke weight, a 4/8 px spacing rhythm, 16 px panels and 12 px controls.
+
+Colour, type and spacing live as tokens in `src/styles/index.css`. Components use
+those tokens rather than raw values, so the whole interface can be retuned in one
+place. Selected states always pair colour with a border or a `aria-pressed`, so
+they are never communicated by hue alone.
 
 ## Autosave and recovery
 

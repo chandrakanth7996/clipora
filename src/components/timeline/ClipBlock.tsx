@@ -31,76 +31,85 @@ export function ClipBlock({
 }: ClipBlockProps) {
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={`${asset?.name ?? 'Clip'}, ${formatTimecode(clipDuration(clip))}`}
-      aria-pressed={selected}
-      data-clip-id={clip.id}
-      data-in={clip.sourceInSec.toFixed(3)}
-      data-out={clip.sourceOutSec.toFixed(3)}
-      data-duration={clipDuration(clip).toFixed(3)}
-      onPointerDown={onBodyPointerDown}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onSelect();
-        }
-      }}
       style={{ left: `${leftPercent}%`, width: `${widthPercent}%` }}
       className={cn(
-        'group absolute inset-y-0 px-[3px] py-[3px] transition-opacity',
-        dragging ? 'opacity-45' : 'opacity-100',
+        'group absolute inset-y-0 px-[2px] py-[3px] transition-opacity duration-150',
+        dragging && 'opacity-50',
       )}
     >
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={`${asset?.name ?? 'Missing media'}, ${formatTimecode(clipDuration(clip))}`}
+        aria-pressed={selected}
+        data-clip-id={clip.id}
+        data-in={clip.sourceInSec.toFixed(3)}
+        data-out={clip.sourceOutSec.toFixed(3)}
+        data-duration={clipDuration(clip).toFixed(3)}
+        onClick={onSelect}
+        onPointerDown={onBodyPointerDown}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onSelect();
+          }
+        }}
         className={cn(
-          'relative flex h-full cursor-grab items-center overflow-hidden rounded-md transition-colors',
+          'relative flex h-full cursor-grab items-center gap-1.5 overflow-hidden rounded-lg border transition-all duration-150',
           selected
-            ? 'bg-accent/20 ring-1 ring-accent'
-            : 'bg-surface-2 ring-1 ring-white/[0.06] hover:bg-surface-3',
+            ? 'border-accent bg-accent-soft shadow-[0_0_0_2px_rgba(115,87,246,0.18)]'
+            : 'border-line bg-surface-1 hover:border-line-strong hover:bg-surface-2/70',
         )}
       >
         {asset?.posterUrl ? (
-          <img
-            src={asset.posterUrl}
-            alt=""
-            className="h-full w-12 shrink-0 border-r border-white/10 object-cover"
-          />
+          <span className="relative h-full w-11 shrink-0 overflow-hidden border-r border-line/70 bg-stage">
+            <img src={asset.posterUrl} alt="" className="h-full w-full object-cover opacity-95" />
+          </span>
         ) : null}
 
-        <div className="relative min-w-0 px-2">
-          <p className="truncate text-[11px] font-medium leading-tight text-ink">
+        <span className="min-w-0 flex-1 py-1 pr-1.5">
+          <span
+            className={cn(
+              'block truncate text-[11px] font-medium leading-tight',
+              selected ? 'text-accent' : 'text-ink',
+            )}
+          >
             {asset?.name ?? 'Missing media'}
-          </p>
-          <p className="tnum font-mono text-[10px] leading-tight text-ink-2">
+          </span>
+          <span className="tnum mt-0.5 block truncate font-mono text-[9.5px] text-ink-3">
             {formatTimecode(clip.sourceInSec)} → {formatTimecode(clip.sourceOutSec)}
-          </p>
-        </div>
+          </span>
+        </span>
 
+        {clip.look && clip.look !== 'none' ? (
+          <span className="mr-1.5 shrink-0 rounded bg-surface-2 px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-ink-3">
+            {clip.look}
+          </span>
+        ) : null}
       </div>
 
-      {/* Handles sit on the true clip edges so the visible edge is grabbable. */}
       <div
         role="separator"
         aria-label="Trim start"
         onPointerDown={onTrimStartPointerDown}
         className={cn(
-          'absolute inset-y-[3px] left-0 z-10 flex w-2 cursor-ew-resize items-center justify-center rounded-l-md bg-accent transition-opacity',
-          selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-70',
+          'absolute inset-y-[3px] left-0 z-10 flex w-2 cursor-ew-resize items-center justify-center rounded-l-lg transition-opacity duration-150',
+          selected ? 'bg-accent opacity-100' : 'bg-accent/60 opacity-0 group-hover:opacity-100',
         )}
       >
-        <span className="h-3 w-[2px] rounded-full bg-white/70" />
+        <span className="h-3 w-[2px] rounded-full bg-white/80" />
       </div>
+
       <div
         role="separator"
         aria-label="Trim end"
         onPointerDown={onTrimEndPointerDown}
         className={cn(
-          'absolute inset-y-[3px] right-0 z-10 flex w-2 cursor-ew-resize items-center justify-center rounded-r-md bg-accent transition-opacity',
-          selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-70',
+          'absolute inset-y-[3px] right-0 z-10 flex w-2 cursor-ew-resize items-center justify-center rounded-r-lg transition-opacity duration-150',
+          selected ? 'bg-accent opacity-100' : 'bg-accent/60 opacity-0 group-hover:opacity-100',
         )}
       >
-        <span className="h-3 w-[2px] rounded-full bg-white/70" />
+        <span className="h-3 w-[2px] rounded-full bg-white/80" />
       </div>
     </div>
   );

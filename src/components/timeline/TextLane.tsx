@@ -53,9 +53,9 @@ export function TextLane({ total }: TextLaneProps) {
     <div
       data-testid="text-lane"
       ref={laneRef}
-      className="relative h-7 shrink-0 border-t border-line bg-black/20"
+      className="relative h-6 shrink-0 border-t border-line/70"
     >
-      <span className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 text-[9px] uppercase tracking-[0.08em] text-ink-3/70">
+      <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-3/60">
         Text
       </span>
 
@@ -89,16 +89,16 @@ export function TextLane({ total }: TextLaneProps) {
             }}
             style={{ left: `${left}%`, width: `${width}%` }}
             className={cn(
-              'absolute inset-y-1 flex cursor-grab items-center overflow-hidden rounded px-1.5 transition-colors',
+              'absolute inset-y-1 flex cursor-grab items-center overflow-hidden rounded-md border px-1.5 transition-colors duration-150',
               selected
-                ? 'bg-warn/25 ring-1 ring-warn/70'
-                : 'bg-warn/[0.12] ring-1 ring-warn/30 hover:bg-warn/20',
+                ? 'border-indigo bg-indigo/15 shadow-[0_0_0_2px_rgba(83,104,245,0.15)]'
+                : 'border-indigo/30 bg-indigo/[0.08] hover:bg-indigo/15',
             )}
           >
-            <span className="truncate text-[10px] font-medium text-warn">
+            <span className="truncate text-[10px] font-medium text-indigo">
               {overlay.text.replace(/\n/g, ' ')}
             </span>
-            <span className="tnum ml-auto pl-1 font-mono text-[9px] text-warn/60">
+            <span className="tnum ml-auto pl-1 font-mono text-[9px] text-indigo/60">
               {formatTimecode(overlayDuration(overlay))}
             </span>
           </div>

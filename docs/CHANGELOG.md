@@ -3,6 +3,21 @@
 What actually shipped, in the order it shipped. The PRD says what the product is;
 this file says when each part arrived.
 
+## 1.8.0 — Premium light studio
+
+- Complete visual rebuild: the dark graphite editor became a light creative
+  studio. White panels on a warm off-white window, one violet accent, the video
+  canvas kept dark so colour is judged honestly.
+- Inter Variable, Lucide icons behind one wrapper that fixes the stroke weight,
+  a 4/8px spacing rhythm, 16px panels and 12px controls.
+- Every region redesigned: header with brand, project name and live save state;
+  media library with a real empty state and look-style cards; canvas with a
+  segmented aspect control and a floating transport; inspector with sectioned
+  rows, look swatches that preview the filter and grouped transition controls;
+  timeline with a proper ruler, thumbnail strips, trim handles and a text lane.
+- Fixed: selecting a clip left the text inspector open.
+- Fixed: the timeline chrome left too little room for clip labels.
+
 ## 1.7.1 — Fix a race in "Start fresh"
 
 - The restore banner hid itself immediately on click while the IndexedDB delete
