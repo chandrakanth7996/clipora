@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { RestoreBanner } from '@/components/common/RestoreBanner';
 import { Splitter } from '@/components/common/Splitter';
 import { UploadIcon } from '@/components/common/icons';
 import { MediaLibraryPanel } from '@/components/media-library/MediaLibraryPanel';
@@ -6,20 +7,45 @@ import { PreviewStage } from '@/components/preview/PreviewStage';
 import { PropertiesPanel } from '@/components/properties/PropertiesPanel';
 import { Timeline } from '@/components/timeline/Timeline';
 import { TopBar } from '@/components/toolbar/TopBar';
+import { useAutosave, type AutosaveStatus } from '@/features/project/useAutosave';
+import { useProjectRestore } from '@/features/project/useProjectRestore';
 import { useVideoImport } from '@/features/video-import/useVideoImport';
+import { cn } from '@/utils/cn';
 import { usePersistentNumber } from '@/hooks/usePersistentNumber';
 
 const TIMELINE_COLLAPSED = 40;
 
-function StatusBar() {
+const AUTOSAVE_LABEL: Record<AutosaveStatus, string | null> = {
+  idle: null,
+  saving: 'Saving…',
+  full: 'Saved on this device',
+  'structure-only': 'Saved without media — the files were too large',
+  failed: 'Not saved',
+};
+
+function StatusBar({ autosave }: { autosave: AutosaveStatus }) {
   const built = new Date(__BUILD_TIME__);
   const stamp = `${built.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  const label = AUTOSAVE_LABEL[autosave];
 
   return (
     <footer className="flex h-6 shrink-0 items-center justify-between px-2 text-[10px] text-ink-3">
       <span className="flex items-center gap-1.5">
         <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
-        v1.0 · Launch — everything runs on this device
+        v1.1 · Undo &amp; recovery — everything runs on this device
+        {label ? (
+          <>
+            <span className="text-ink-3/50">·</span>
+            <span
+              className={cn(
+                autosave === 'failed' && 'text-bad',
+                autosave === 'structure-only' && 'text-warn',
+              )}
+            >
+              {label}
+            </span>
+          </>
+        ) : null}
       </span>
       <span className="tnum font-mono">
         v{__APP_VERSION__} · build {stamp}
@@ -31,6 +57,8 @@ function StatusBar() {
 export function EditorLayout() {
   const { importFiles } = useVideoImport();
   const [dragging, setDragging] = useState(false);
+  const autosave = useAutosave();
+  const { offer, restore, discard } = useProjectRestore();
 
   const [libraryWidth, setLibraryWidth] = usePersistentNumber(
     'clipora:library-width',
@@ -94,6 +122,16 @@ export function EditorLayout() {
 
   return (
     <div className="flex h-full flex-col gap-1.5 bg-surface-0 p-1.5">
+      {offer ? (
+        <RestoreBanner
+          savedAt={offer.savedAt}
+          clipCount={offer.clipCount}
+          lostClips={offer.lostClips}
+          onRestore={restore}
+          onDiscard={discard}
+        />
+      ) : null}
+
       <TopBar />
 
       <div className="flex min-h-0 flex-1 gap-0">
@@ -151,7 +189,7 @@ export function EditorLayout() {
         </div>
       </div>
 
-      <StatusBar />
+      <StatusBar autosave={autosave} />
 
       {dragging ? (
         <div className="animate-in fixed inset-0 z-50 grid place-items-center bg-surface-0/70 p-10 backdrop-blur-md">

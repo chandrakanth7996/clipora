@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.0.0 — launched.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.1.0 — undo/redo, autosave and project recovery.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -112,12 +112,25 @@ npm test          # one run
 npm run test:watch
 ```
 
-65 tests over the export command builder, the project model, the store's clip
-operations, file validation, formatting, the clip block and the error boundary.
+85 tests over the export command builder, the project model, the store's clip
+operations and history, project storage, file validation, formatting, the clip
+block and the error boundary.
 They run in jsdom and need no browser.
 
 Not yet automated: the browser flows (import, drag-trim, export). Those need
 Playwright plus a real encoder run, and are checked by hand for now.
+
+## Autosave and recovery
+
+The project is written to IndexedDB about a second after you stop editing, media
+included. On the next visit a banner offers to restore it; nothing is restored
+without your say-so. If the browser refuses to store the files (quota), the
+timeline structure is kept and the media is dropped, and the banner says how many
+clips could not come back.
+
+Undo and redo cover every structural edit: import, trim, split, reorder, delete,
+aspect ratio and the project name. `Ctrl+Z` / `Ctrl+Shift+Z`. A burst of small
+edits — dragging a trim handle — collapses into a single undo step.
 
 ## How export works
 

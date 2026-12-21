@@ -8,8 +8,17 @@ import {
   type MediaAsset,
   type Project,
 } from '@/types/project';
+import {
+  canRedo,
+  canUndo,
+  HISTORY_LIMIT,
+  record,
+  snapshotOf,
+  type HistoryState,
+  type Snapshot,
+} from '@/store/history';
 
-interface EditorState {
+interface EditorState extends HistoryState {
   projectName: string;
   aspectRatio: AspectRatio;
   clips: Clip[];
@@ -37,6 +46,16 @@ interface EditorState {
 
   setImporting: (importing: boolean) => void;
   setImportError: (message: string | null) => void;
+
+  undo: () => void;
+  redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+
+  /** Replaces the project wholesale, used by restore. Not an undoable step. */
+  loadProject: (snapshot: Snapshot) => void;
+  /** Everything the autosave needs, without the history. */
+  currentSnapshot: () => Snapshot;
 }
 
 export const initialProject: Project = {
@@ -58,7 +77,7 @@ function clipFor(asset: MediaAsset): Clip {
   };
 }
 
-export const useEditorStore = create<EditorState>((set) => ({
+export const useEditorStore = create<EditorState>((set, get) => ({
   projectName: initialProject.name,
   aspectRatio: initialProject.aspectRatio,
   clips: [],
@@ -69,16 +88,22 @@ export const useEditorStore = create<EditorState>((set) => ({
   importing: false,
   importError: null,
 
-  setProjectName: (projectName) => set({ projectName }),
-  setAspectRatio: (aspectRatio) => set({ aspectRatio }),
+  past: [],
+  future: [],
+  lastCommit: null,
+
+  setProjectName: (projectName) =>
+    set((state) => ({ projectName, ...record(state, 'project-name') })),
+
+  setAspectRatio: (aspectRatio) =>
+    set((state) => ({ aspectRatio, ...record(state, 'aspect-ratio') })),
 
   addAssets: (incoming) =>
     set((state) => {
       const newClips = incoming.map(clipFor);
       const first = incoming[0];
 
-      // An empty project adopts the shape of its first clip, so a portrait
-      // video opens in a portrait canvas instead of a letterboxed band.
+      // An empty project adopts the shape of its first clip.
       const aspectRatio =
         state.clips.length === 0 && first
           ? first.width > first.height * 1.05
@@ -94,6 +119,7 @@ export const useEditorStore = create<EditorState>((set) => ({
         aspectRatio,
         selectedAssetId: state.selectedAssetId ?? first?.id ?? null,
         selectedClipId: state.selectedClipId ?? newClips[0]?.id ?? null,
+        ...record(state, 'import'),
       };
     }),
 
@@ -115,6 +141,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             ? state.selectedClipId
             : (clips[0]?.id ?? null),
         playhead: Math.min(state.playhead, projectDuration(clips)),
+        ...record(state, 'remove-asset'),
       };
     }),
 
@@ -125,7 +152,11 @@ export const useEditorStore = create<EditorState>((set) => ({
       const asset = state.assets.find((item) => item.id === assetId);
       if (!asset) return state;
       const clip = clipFor(asset);
-      return { clips: [...state.clips, clip], selectedClipId: clip.id };
+      return {
+        clips: [...state.clips, clip],
+        selectedClipId: clip.id,
+        ...record(state, 'append'),
+      };
     }),
 
   trimClip: (clipId, sourceInSec, sourceOutSec) =>
@@ -141,7 +172,11 @@ export const useEditorStore = create<EditorState>((set) => ({
       const clips = state.clips.map((item) =>
         item.id === clipId ? { ...item, sourceInSec: start, sourceOutSec: end } : item,
       );
-      return { clips, playhead: Math.min(state.playhead, projectDuration(clips)) };
+      return {
+        clips,
+        playhead: Math.min(state.playhead, projectDuration(clips)),
+        ...record(state, `trim:${clipId}`),
+      };
     }),
 
   splitClipAt: (time) =>
@@ -157,14 +192,14 @@ export const useEditorStore = create<EditorState>((set) => ({
         if (offset > MIN_CLIP_DURATION && offset < duration - MIN_CLIP_DURATION) {
           const cutAt = clip.sourceInSec + offset;
           const left: Clip = { ...clip, id: crypto.randomUUID(), sourceOutSec: cutAt };
-          const right: Clip = {
-            ...clip,
-            id: crypto.randomUUID(),
-            sourceInSec: cutAt,
-          };
+          const right: Clip = { ...clip, id: crypto.randomUUID(), sourceInSec: cutAt };
           const clips = [...state.clips];
           clips.splice(index, 1, left, right);
-          return { clips, selectedClipId: right.id };
+          return {
+            clips,
+            selectedClipId: right.id,
+            ...record(state, 'split'),
+          };
         }
         elapsed += duration;
       }
@@ -179,6 +214,7 @@ export const useEditorStore = create<EditorState>((set) => ({
         selectedClipId:
           state.selectedClipId === clipId ? (clips[0]?.id ?? null) : state.selectedClipId,
         playhead: Math.min(state.playhead, projectDuration(clips)),
+        ...record(state, 'remove-clip'),
       };
     }),
 
@@ -196,7 +232,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       }
       const [moved] = clips.splice(fromIndex, 1);
       clips.splice(toIndex, 0, moved);
-      return { clips };
+      return { clips, ...record(state, 'move') };
     }),
 
   selectClip: (selectedClipId) => set({ selectedClipId }),
@@ -204,4 +240,67 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   setImporting: (importing) => set({ importing }),
   setImportError: (importError) => set({ importError }),
+
+  undo: () =>
+    set((state) => {
+      const previous = state.past[state.past.length - 1];
+      if (!previous) return state;
+
+      const current = snapshotOf(state);
+      const clips = previous.clips;
+
+      return {
+        projectName: previous.projectName,
+        aspectRatio: previous.aspectRatio,
+        clips,
+        past: state.past.slice(0, -1),
+        future: [current, ...state.future].slice(0, HISTORY_LIMIT),
+        lastCommit: null,
+        selectedClipId:
+          state.selectedClipId && clips.some((clip) => clip.id === state.selectedClipId)
+            ? state.selectedClipId
+            : (clips[0]?.id ?? null),
+        playhead: Math.min(state.playhead, projectDuration(clips)),
+      };
+    }),
+
+  redo: () =>
+    set((state) => {
+      const next = state.future[0];
+      if (!next) return state;
+
+      const current = snapshotOf(state);
+      const clips = next.clips;
+
+      return {
+        projectName: next.projectName,
+        aspectRatio: next.aspectRatio,
+        clips,
+        past: [...state.past, current].slice(-HISTORY_LIMIT),
+        future: state.future.slice(1),
+        lastCommit: null,
+        selectedClipId:
+          state.selectedClipId && clips.some((clip) => clip.id === state.selectedClipId)
+            ? state.selectedClipId
+            : (clips[0]?.id ?? null),
+        playhead: Math.min(state.playhead, projectDuration(clips)),
+      };
+    }),
+
+  canUndo: () => canUndo(get()),
+  canRedo: () => canRedo(get()),
+
+  loadProject: (snapshot) =>
+    set({
+      projectName: snapshot.projectName,
+      aspectRatio: snapshot.aspectRatio,
+      clips: snapshot.clips,
+      past: [],
+      future: [],
+      lastCommit: null,
+      playhead: 0,
+      selectedClipId: snapshot.clips[0]?.id ?? null,
+    }),
+
+  currentSnapshot: () => snapshotOf(get()),
 }));

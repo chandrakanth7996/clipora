@@ -30,6 +30,9 @@ beforeEach(() => {
     playhead: 0,
     importing: false,
     importError: null,
+    past: [],
+    future: [],
+    lastCommit: null,
   });
 });
 
@@ -172,5 +175,77 @@ describe('playhead', () => {
 
     useEditorStore.getState().trimClip(id, 0, 3);
     expect(useEditorStore.getState().playhead).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('undo and redo', () => {
+  it('restores the clip after a trim is undone', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().trimClip(id, 2, 6);
+    expect(useEditorStore.getState().clips[0].sourceInSec).toBe(2);
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().clips[0].sourceInSec).toBe(0);
+    expect(useEditorStore.getState().clips[0].sourceOutSec).toBe(10);
+  });
+
+  it('treats a burst of trims on one clip as a single step', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+    const before = useEditorStore.getState().past.length;
+
+    for (let step = 1; step <= 10; step += 1) {
+      useEditorStore.getState().trimClip(id, 0, 10 - step * 0.1);
+    }
+
+    expect(useEditorStore.getState().past.length).toBe(before + 1);
+  });
+
+  it('redoes what was undone', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+    useEditorStore.getState().trimClip(id, 2, 6);
+    useEditorStore.getState().undo();
+    useEditorStore.getState().redo();
+
+    expect(useEditorStore.getState().clips[0].sourceInSec).toBe(2);
+  });
+
+  it('drops the redo stack when a new edit follows an undo', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().future.length).toBe(1);
+
+    useEditorStore.getState().appendClip('a1');
+    expect(useEditorStore.getState().future.length).toBe(0);
+  });
+
+  it('does nothing when there is nothing to undo', () => {
+    const before = useEditorStore.getState().clips;
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().clips).toBe(before);
+  });
+
+  it('brings back the aspect ratio and the project name', () => {
+    useEditorStore.getState().setAspectRatio('9:16');
+    useEditorStore.getState().setProjectName('Reel');
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().projectName).toBe('Untitled project');
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().aspectRatio).toBe('16:9');
+  });
+
+  it('loading a project wipes the history', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().loadProject({
+      projectName: 'Restored',
+      aspectRatio: '1:1',
+      clips: [],
+    });
+    expect(useEditorStore.getState().past).toHaveLength(0);
+    expect(useEditorStore.getState().future).toHaveLength(0);
   });
 });
