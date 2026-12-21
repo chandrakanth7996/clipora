@@ -4,6 +4,8 @@ import {
   clipDuration,
   clipIndexAtTime,
   clipStarts,
+  clipVolume,
+  lookFor,
   musicLevelAt,
   overlayDuration,
   overlayIsActive,
@@ -139,5 +141,26 @@ describe('musicLevelAt', () => {
 
   it('ignores the fade when it is switched off', () => {
     expect(musicLevelAt({ ...track, fadeOutSec: 0 }, 9.5, 10)).toBeCloseTo(0.5);
+  });
+});
+
+describe('looks and clip volume', () => {
+  it('defaults a clip to full volume and no look', () => {
+    expect(clipVolume({ id: 'c', assetId: 'a', sourceInSec: 0, sourceOutSec: 1 })).toBe(1);
+    expect(lookFor(undefined).id).toBe('none');
+  });
+
+  it('falls back to no look for an unknown id', () => {
+    // @ts-expect-error deliberately invalid, as an old project might hold
+    expect(lookFor('sepia').id).toBe('none');
+  });
+
+  it('gives every look a label and a css approximation', () => {
+    for (const look of ['warm', 'cool', 'mono', 'vivid', 'fade'] as const) {
+      const found = lookFor(look);
+      expect(found.label.length).toBeGreaterThan(0);
+      expect(found.css.length).toBeGreaterThan(0);
+      expect(found.ffmpeg).toBeTruthy();
+    }
   });
 });

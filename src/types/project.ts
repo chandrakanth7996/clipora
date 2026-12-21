@@ -47,7 +47,75 @@ export interface Clip {
   sourceInSec: number;
   /** Trim end, in source time. */
   sourceOutSec: number;
+  /** 0..2, defaults to 1. Applied to this clip's own audio. */
+  volume?: number;
+  /** Colour look, defaults to 'none'. */
+  look?: LookId;
 }
+
+export type LookId = 'none' | 'warm' | 'cool' | 'mono' | 'vivid' | 'fade';
+
+export interface Look {
+  id: LookId;
+  label: string;
+  /** Approximate CSS preview. */
+  css: string;
+  /** The FFmpeg filter chain used on export. */
+  ffmpeg: string | null;
+}
+
+/**
+ * The preview uses CSS filters and the export uses FFmpeg's eq/colorbalance.
+ * They are close but not identical — a CSS filter cannot express exactly what
+ * eq does. Everything geometric (trim, scale, pad, text) stays exact; colour is
+ * the one place we accept an approximation, and the UI says so.
+ */
+export const LOOKS: readonly Look[] = [
+  { id: 'none', label: 'None', css: 'none', ffmpeg: null },
+  {
+    id: 'warm',
+    label: 'Warm',
+    css: 'saturate(1.15) sepia(0.18) contrast(1.05)',
+    ffmpeg: 'eq=saturation=1.15:contrast=1.05,colorbalance=rs=0.08:bs=-0.06',
+  },
+  {
+    id: 'cool',
+    label: 'Cool',
+    css: 'saturate(1.05) hue-rotate(-8deg) brightness(1.03)',
+    ffmpeg: 'eq=saturation=1.05:brightness=0.03,colorbalance=rs=-0.06:bs=0.08',
+  },
+  {
+    id: 'mono',
+    label: 'Mono',
+    css: 'grayscale(1) contrast(1.08)',
+    ffmpeg: 'hue=s=0,eq=contrast=1.08',
+  },
+  {
+    id: 'vivid',
+    label: 'Vivid',
+    css: 'saturate(1.45) contrast(1.12)',
+    ffmpeg: 'eq=saturation=1.45:contrast=1.12',
+  },
+  {
+    id: 'fade',
+    label: 'Fade',
+    css: 'saturate(0.8) contrast(0.88) brightness(1.06)',
+    ffmpeg: 'eq=saturation=0.8:contrast=0.88:brightness=0.06',
+  },
+];
+
+export function lookFor(id: LookId | undefined): Look {
+  return LOOKS.find((look) => look.id === id) ?? LOOKS[0];
+}
+
+export type ExportResolution = 'auto' | '1080' | '720' | '480';
+export type ExportQuality = 'high' | 'balanced' | 'small';
+
+export const EXPORT_QUALITY: Record<ExportQuality, { label: string; crf: number; hint: string }> = {
+  high: { label: 'High', crf: 18, hint: 'Largest file, best quality' },
+  balanced: { label: 'Balanced', crf: 23, hint: 'The usual default' },
+  small: { label: 'Small', crf: 28, hint: 'Smallest file, visible softness' },
+};
 
 export type TextAlign = 'left' | 'center' | 'right';
 export type TextWeight = 'normal' | 'bold';
@@ -130,6 +198,10 @@ export const ASPECT_RATIOS: ReadonlyArray<{
   { value: '9:16', label: '9:16', ratio: 9 / 16, hint: 'Reels, Shorts' },
   { value: '1:1', label: '1:1', ratio: 1, hint: 'Square posts' },
 ];
+
+export function clipVolume(clip: Clip): number {
+  return clip.volume ?? 1;
+}
 
 export function clipDuration(clip: Clip): number {
   return Math.max(0, clip.sourceOutSec - clip.sourceInSec);

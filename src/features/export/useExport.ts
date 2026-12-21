@@ -4,6 +4,7 @@ import { buildExportPlan, type ExportPlan } from '@/services/ffmpeg/exportPlan';
 import { renderOverlayPng } from '@/services/text/render';
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
 import { useEditorStore } from '@/store/editorStore';
+import type { ExportQuality, ExportResolution } from '@/types/project';
 
 export type ExportPhase =
   | 'idle'
@@ -87,7 +88,8 @@ export function useExport() {
     setProgress(0);
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(
+    async (settings: { resolution: ExportResolution; quality: ExportQuality }) => {
     releaseResult();
     cancelledRef.current = false;
     setResult(null);
@@ -97,7 +99,12 @@ export function useExport() {
     const outputName = fileNameFor(projectName);
     let plan: ExportPlan;
     try {
-      plan = buildExportPlan(clips, assets, aspectRatio, { outputName, overlays, music });
+      plan = buildExportPlan(clips, assets, aspectRatio, {
+        outputName,
+        overlays,
+        music,
+        ...settings,
+      });
     } catch (buildError) {
       setError(buildError instanceof Error ? buildError.message : 'Cannot export.');
       setPhase('error');
@@ -149,6 +156,7 @@ export function useExport() {
         audioById,
         overlays,
         music,
+        ...settings,
       });
       logs.length = 0;
 
@@ -207,7 +215,9 @@ export function useExport() {
       );
       setPhase('error');
     }
-  }, [aspectRatio, assets, clips, music, overlays, projectName, releaseResult]);
+    },
+    [aspectRatio, assets, clips, music, overlays, projectName, releaseResult],
+  );
 
   return { phase, progress, error, result, start, cancel, reset };
 }

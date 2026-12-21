@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   clipIndexAtTime,
   clipStarts,
+  clipVolume,
+  lookFor,
   projectDuration,
 } from '@/types/project';
 import { useEditorStore } from '@/store/editorStore';
@@ -61,6 +63,12 @@ export function useTimelinePlayback() {
         const span = Math.max(0, clip.sourceOutSec - clip.sourceInSec);
         const target = clip.sourceInSec + Math.min(Math.max(0, offset), Math.max(0, span - 0.01));
         video.currentTime = target;
+
+        // The look and the clip volume live on the element, so they follow the
+        // clip that is on screen right now.
+        const look = lookFor(clip.look);
+        video.style.filter = look.css === 'none' ? '' : look.css;
+        video.volume = Math.min(1, Math.max(0, clipVolume(clip)));
 
         if (autoplay) {
           try {

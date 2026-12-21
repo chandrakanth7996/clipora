@@ -3,6 +3,8 @@ import { MusicSection } from '@/components/properties/MusicSection';
 import { useEditorStore } from '@/store/editorStore';
 import {
   clipDuration,
+  clipVolume,
+  LOOKS,
   TEXT_COLORS,
   TEXT_POSITIONS,
 } from '@/types/project';
@@ -69,6 +71,7 @@ export function PropertiesPanel() {
   const overlays = useEditorStore((s) => s.overlays);
   const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
   const updateOverlay = useEditorStore((s) => s.updateOverlay);
+  const updateClip = useEditorStore((s) => s.updateClip);
   const removeOverlay = useEditorStore((s) => s.removeOverlay);
   const playhead = useEditorStore((s) => s.playhead);
 
@@ -246,6 +249,57 @@ export function PropertiesPanel() {
               <Row label="Source" value={`${asset.width} × ${asset.height}`} />
               <Row label="File size" value={formatBytes(asset.sizeBytes)} />
             </dl>
+            <p className="mt-3 text-[10px] text-ink-3">Look</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {LOOKS.map((look) => {
+                const active = (clip.look ?? 'none') === look.id;
+                return (
+                  <button
+                    key={look.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => updateClip(clip.id, { look: look.id })}
+                    className={cn(
+                      'rounded-md border px-2 py-1 text-[10px] font-medium transition-colors',
+                      active
+                        ? 'border-accent/60 bg-accent/20 text-ink'
+                        : 'border-line text-ink-3 hover:text-ink',
+                    )}
+                  >
+                    {look.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[9px] leading-relaxed text-ink-3/70">
+              Colour is approximated in the preview; the export applies the full
+              filter.
+            </p>
+
+            {asset.hasAudio ? (
+              <label className="mt-3 block text-[10px] text-ink-3">
+                <span className="flex justify-between">
+                  <span>Clip volume</span>
+                  <span className="tnum font-mono text-ink-2">
+                    {Math.round(clipVolume(clip) * 100)}%
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  aria-label="Clip volume"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={clipVolume(clip)}
+                  onChange={(event) =>
+                    updateClip(clip.id, { volume: Number(event.target.value) })
+                  }
+                  className="seek mt-1 w-full"
+                  style={{ '--progress': `${clipVolume(clip) * 100}%` } as React.CSSProperties}
+                />
+              </label>
+            ) : null}
+
             <p className="mt-2 text-[10px] leading-relaxed text-ink-3/80">
               Drag the clip edges on the timeline to trim, or its body to reorder.
             </p>

@@ -46,6 +46,7 @@ interface EditorState extends HistoryState {
 
   appendClip: (assetId: string) => void;
   trimClip: (clipId: string, sourceInSec: number, sourceOutSec: number) => void;
+  updateClip: (clipId: string, patch: Partial<Pick<Clip, 'volume' | 'look'>>) => void;
   splitClipAt: (time: number) => void;
   removeClip: (clipId: string) => void;
   moveClip: (fromIndex: number, toIndex: number) => void;
@@ -199,6 +200,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         clips,
         playhead: Math.min(state.playhead, projectDuration(clips)),
         ...record(state, `trim:${clipId}`),
+      };
+    }),
+
+  updateClip: (clipId, patch) =>
+    set((state) => {
+      if (!state.clips.some((clip) => clip.id === clipId)) return state;
+      return {
+        clips: state.clips.map((clip) =>
+          clip.id === clipId ? { ...clip, ...patch } : clip,
+        ),
+        ...record(state, `clip:${clipId}`),
       };
     }),
 

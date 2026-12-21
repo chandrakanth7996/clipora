@@ -241,3 +241,46 @@ describe('background music', () => {
     expect(plan.args).not.toContain('[aout]');
   });
 });
+
+describe('looks, clip volume and export presets', () => {
+  it('inserts the look filter before the scale step', () => {
+    const plan = buildExportPlan([clip({ look: 'mono' })], [asset()], '16:9');
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('hue=s=0,eq=contrast=1.08,scale=');
+  });
+
+  it('leaves the chain alone for the default look', () => {
+    const plan = buildExportPlan([clip({ look: 'none' })], [asset()], '16:9');
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).not.toContain('eq=');
+  });
+
+  it('applies the clip volume to that clip audio only', () => {
+    const plan = buildExportPlan([clip({ volume: 0.5 })], [asset()], '16:9');
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('[0:a]atrim=start=0.000:end=5.000,asetpts=PTS-STARTPTS,volume=0.50,');
+  });
+
+  it('omits the volume filter at full level', () => {
+    const plan = buildExportPlan([clip({ volume: 1 })], [asset()], '16:9');
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).not.toContain('volume=');
+  });
+
+  it('caps the output at the chosen resolution', () => {
+    const plan = buildExportPlan([clip()], [asset({ width: 1920, height: 1080 })], '16:9', {
+      resolution: '720',
+    });
+    expect(plan.height).toBe(720);
+    expect(plan.width).toBe(1280);
+  });
+
+  it('writes the chosen quality into the encoder settings', () => {
+    const small = buildExportPlan([clip()], [asset()], '16:9', { quality: 'small' });
+    const index = small.args.indexOf('-crf');
+    expect(small.args[index + 1]).toBe('28');
+
+    const high = buildExportPlan([clip()], [asset()], '16:9', { quality: 'high' });
+    expect(high.args[high.args.indexOf('-crf') + 1]).toBe('18');
+  });
+});

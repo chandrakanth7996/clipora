@@ -347,3 +347,33 @@ describe('music', () => {
     expect(useEditorStore.getState().music?.assetId).toBe('m1');
   });
 });
+
+describe('clip look and volume', () => {
+  it('stores a look and a volume on one clip', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().updateClip(id, { look: 'warm', volume: 0.4 });
+    const clip = useEditorStore.getState().clips[0];
+    expect(clip.look).toBe('warm');
+    expect(clip.volume).toBe(0.4);
+  });
+
+  it('does not touch the other clips', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const [first, second] = useEditorStore.getState().clips;
+
+    useEditorStore.getState().updateClip(first.id, { look: 'mono' });
+    const clips = useEditorStore.getState().clips;
+    expect(clips.find((c) => c.id === second.id)?.look).toBeUndefined();
+  });
+
+  it('undoes a look change', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    const id = useEditorStore.getState().clips[0].id;
+
+    useEditorStore.getState().updateClip(id, { look: 'vivid' });
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().clips[0].look).toBeUndefined();
+  });
+});

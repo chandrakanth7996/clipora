@@ -1,10 +1,15 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DownloadIcon, XIcon } from '@/components/common/icons';
 import { phaseLabel, useExport } from '@/features/export/useExport';
 import { buildExportPlan, outputDimensions } from '@/services/ffmpeg/exportPlan';
 import { estimateExportLoad } from '@/services/ffmpeg/limits';
 import { useEditorStore } from '@/store/editorStore';
-import { projectDuration } from '@/types/project';
+import {
+  EXPORT_QUALITY,
+  projectDuration,
+  type ExportQuality,
+  type ExportResolution,
+} from '@/types/project';
 import { formatBytes, formatTimecode } from '@/utils/format';
 import { cn } from '@/utils/cn';
 
@@ -29,14 +34,17 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
 
   const { phase, progress, error, result, start, cancel, reset } = useExport();
 
+  const [resolution, setResolution] = useState<ExportResolution>('auto');
+  const [quality, setQuality] = useState<ExportQuality>('balanced');
+
   const busy = phase === 'loading' || phase === 'reading' || phase === 'encoding';
 
   const summary = useMemo(() => {
     if (clips.length === 0) return null;
-    const { width, height } = outputDimensions(aspectRatio, assets);
+    const { width, height } = outputDimensions(aspectRatio, assets, resolution);
     const problems = (() => {
       try {
-        buildExportPlan(clips, assets, aspectRatio);
+        buildExportPlan(clips, assets, aspectRatio, { resolution, quality });
         return null;
       } catch (buildError) {
         return buildError instanceof Error ? buildError.message : 'Cannot export.';
@@ -49,7 +57,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
       problems,
       load: estimateExportLoad(clips, assets),
     };
-  }, [aspectRatio, assets, clips]);
+  }, [aspectRatio, assets, clips, quality, resolution]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,6 +108,60 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             />
             <Row label="Format" value="MP4 · H.264 · AAC" />
           </dl>
+
+          <div className="space-y-2">
+            <div>
+              <p className="mb-1 text-[10px] text-ink-3">Resolution</p>
+              <div className="flex gap-1">
+                {(
+                  [
+                    ['auto', 'Source'],
+                    ['1080', '1080p'],
+                    ['720', '720p'],
+                    ['480', '480p'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={resolution === value}
+                    onClick={() => setResolution(value)}
+                    className={cn(
+                      'flex-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                      resolution === value
+                        ? 'border-accent/60 bg-accent/20 text-ink'
+                        : 'border-line text-ink-3 hover:text-ink',
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-1 text-[10px] text-ink-3">Quality</p>
+              <div className="flex gap-1">
+                {(Object.keys(EXPORT_QUALITY) as ExportQuality[]).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    title={EXPORT_QUALITY[value].hint}
+                    aria-pressed={quality === value}
+                    onClick={() => setQuality(value)}
+                    className={cn(
+                      'flex-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                      quality === value
+                        ? 'border-accent/60 bg-accent/20 text-ink'
+                        : 'border-line text-ink-3 hover:text-ink',
+                    )}
+                  >
+                    {EXPORT_QUALITY[value].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
 
           {summary?.problems ? (
             <p className="rounded-lg border border-warn/25 bg-warn/[0.08] p-2.5 text-[11px] leading-relaxed text-warn/90">
@@ -205,7 +267,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
               </button>
               <button
                 type="button"
-                onClick={() => void start()}
+                onClick={() => void start({ resolution, quality })}
                 disabled={
                   !summary ||
                   Boolean(summary.problems) ||

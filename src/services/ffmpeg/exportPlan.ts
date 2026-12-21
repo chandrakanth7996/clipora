@@ -1,10 +1,13 @@
 import type {
   AspectRatio,
   Clip,
+  ExportQuality,
+  ExportResolution,
   MediaAsset,
   MusicTrack,
   TextOverlay,
 } from '@/types/project';
+import { EXPORT_QUALITY, clipVolume, lookFor } from '@/types/project';
 import { clipDuration, projectDuration } from '@/types/project';
 
 export interface ExportInput {
@@ -55,19 +58,23 @@ function toEven(value: number): number {
 export function outputDimensions(
   ratio: AspectRatio,
   assets: MediaAsset[],
+  resolution: ExportResolution = 'auto',
 ): { width: number; height: number } {
   const base = BASE_DIMENSIONS[ratio];
+  const ceiling = resolution === 'auto' ? 1080 : Number(resolution);
   const baseShortSide = Math.min(base.width, base.height);
 
   const sourceShortSides = assets
     .map((asset) => Math.min(asset.width, asset.height))
     .filter((value) => value > 0);
 
-  // Follow the best source in the project: a 720p clip next to a 360p clip
-  // should not drag the whole export down to 360p.
+  // Follow the best source in the project — a 720p clip next to a 360p clip
+  // should not drag the export down to 360p — but never above the source and
+  // never above the chosen ceiling.
   const largest =
     sourceShortSides.length > 0 ? Math.max(...sourceShortSides) : baseShortSide;
-  const scale = Math.min(1, largest / baseShortSide);
+  const allowed = Math.min(baseShortSide, ceiling);
+  const scale = Math.min(largest, allowed) / baseShortSide;
 
   return {
     width: toEven(base.width * scale),
@@ -105,6 +112,10 @@ export interface PlanOptions {
   overlays?: TextOverlay[];
   /** Background music, mixed under the clip audio. */
   music?: MusicTrack | null;
+  /** Caps the output height. 'auto' follows the sources, up to 1080. */
+  resolution?: ExportResolution;
+  /** libx264 constant rate factor. */
+  quality?: ExportQuality;
 }
 
 export function buildExportPlan(
@@ -132,7 +143,8 @@ export function buildExportPlan(
     throw new Error('A clip points at media that is no longer loaded.');
   }
 
-  const { width, height } = outputDimensions(ratio, used);
+  const { width, height } = outputDimensions(ratio, used, options.resolution ?? 'auto');
+  const crf = String(EXPORT_QUALITY[options.quality ?? 'balanced'].crf);
 
   const names = new Map<string, string>();
   const inputs: ExportInput[] = [];
@@ -158,8 +170,10 @@ export function buildExportPlan(
     const end = seconds(clip.sourceOutSec);
     const length = seconds(clipDuration(clip));
 
+    const look = lookFor(clip.look);
     filters.push(
       `[${index}:v]trim=start=${start}:end=${end},setpts=PTS-STARTPTS,` +
+        (look.ffmpeg ? `${look.ffmpeg},` : '') +
         `scale=${width}:${height}:force_original_aspect_ratio=decrease,` +
         `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,` +
         `setsar=1,fps=${TARGET_FPS}[v${index}]`,
@@ -170,8 +184,10 @@ export function buildExportPlan(
       : Boolean(asset?.hasAudio);
 
     if (hasAudio) {
+      const volume = clipVolume(clip);
       filters.push(
         `[${index}:a]atrim=start=${start}:end=${end},asetpts=PTS-STARTPTS,` +
+          (volume !== 1 ? `volume=${volume.toFixed(2)},` : '') +
           `aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[a${index}]`,
       );
     } else {
@@ -253,7 +269,7 @@ export function buildExportPlan(
     '-preset',
     'veryfast',
     '-crf',
-    '23',
+    crf,
     '-pix_fmt',
     'yuv420p',
     '-c:a',

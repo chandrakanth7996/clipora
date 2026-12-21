@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.3.0 — text overlays and background music.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.4.0 — looks, clip volume and export presets.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -135,6 +135,22 @@ DOM and once in a filter.
 
 The trade-off: no `drawtext`, so no font file to bundle and no escaping rules to
 get wrong, but one PNG per overlay held in memory during the encode.
+
+## Looks, volume and export presets
+
+Each clip can carry a colour look (Warm, Cool, Mono, Vivid, Fade) and its own
+volume. The export dialog offers a resolution cap (Source / 1080p / 720p / 480p)
+and a quality preset (CRF 18 / 23 / 28).
+
+Colour is the one place where preview and export are **not** pixel-identical: the
+preview uses a CSS filter and the export uses FFmpeg's `eq`/`colorbalance`. They
+are close, not equal — a CSS filter cannot express exactly what `eq` does. The
+inspector says so. Everything geometric — trim, scale, pad, text, transitions of
+volume — stays exact.
+
+Transitions (`xfade`) are deliberately not built yet. They need two video
+sources on screen at once, which the single-element preview cannot do; shipping
+them export-only would break the rule that what you see is what you get.
 
 ## Music
 
