@@ -25,6 +25,9 @@ test('starting fresh discards the saved project', async ({ page }) => {
   await page.reload();
   await page.getByRole('button', { name: 'Start fresh' }).click();
 
+  // the banner stays until the stored record is actually deleted
+  await expect(page.getByText('Pick up where you left off')).toHaveCount(0);
+
   await page.reload();
   await expect(page.getByText('Pick up where you left off')).toHaveCount(0);
   await expect(page.locator('[data-clip-id]')).toHaveCount(0);

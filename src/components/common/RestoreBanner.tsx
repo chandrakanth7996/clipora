@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 interface RestoreBannerProps {
   savedAt: string;
   clipCount: number;
@@ -26,9 +24,6 @@ export function RestoreBanner({
   onRestore,
   onDiscard,
 }: RestoreBannerProps) {
-  const [hidden, setHidden] = useState(false);
-  if (hidden) return null;
-
   return (
     <div className="animate-in flex items-center gap-3 rounded-xl border border-accent/25 bg-accent/[0.08] px-3 py-2">
       <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
@@ -47,10 +42,7 @@ export function RestoreBanner({
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <button
           type="button"
-          onClick={() => {
-            setHidden(true);
-            onDiscard();
-          }}
+          onClick={onDiscard}
           className="rounded-md px-2.5 py-1 text-[11px] font-medium text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink"
         >
           Start fresh

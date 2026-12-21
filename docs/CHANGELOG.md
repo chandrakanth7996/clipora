@@ -3,6 +3,14 @@
 What actually shipped, in the order it shipped. The PRD says what the product is;
 this file says when each part arrived.
 
+## 1.7.1 — Fix a race in "Start fresh"
+
+- The restore banner hid itself immediately on click while the IndexedDB delete
+  was still in flight, so reloading straight afterwards could find the project
+  again. It now stays until the record is really gone.
+- The end-to-end test waits for that instead of guessing, which is what CI was
+  failing on.
+
 ## 1.7.0 — Documentation and CI
 
 - Documentation reconciled with the code: README limits, PRD scope, architecture

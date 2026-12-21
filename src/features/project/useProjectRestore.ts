@@ -97,9 +97,12 @@ export function useProjectRestore(): RestoreApi {
   }, [saved]);
 
   const discard = useCallback(() => {
-    void clearProject();
-    setOffer(null);
-    setSaved(null);
+    // Hide the offer only after the record is really gone, so a reload straight
+    // afterwards cannot find it again.
+    void clearProject().then(() => {
+      setOffer(null);
+      setSaved(null);
+    });
   }, []);
 
   return { offer, restore, discard };
