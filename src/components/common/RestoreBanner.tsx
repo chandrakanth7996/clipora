@@ -43,7 +43,7 @@ export function RestoreBanner({
         <button
           type="button"
           onClick={onDiscard}
-          className="rounded-md px-2.5 py-1 text-[11px] font-medium text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink"
+          className="rounded-md px-2.5 py-1 text-[11px] font-medium text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
         >
           Start fresh
         </button>

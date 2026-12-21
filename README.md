@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.8.0 — premium light interface.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.8.1 — premium light interface, audit fixes.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -254,6 +254,8 @@ npm run build     # prebuild copies the FFmpeg core, then Vite builds to dist/
 
 ## Documentation
 
+- [Product audit](docs/PRODUCT_AUDIT.md)
+- [Roadmap](docs/ROADMAP.md)
 - [Product requirements](docs/PRD.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Browser support](docs/BROWSER-SUPPORT.md)

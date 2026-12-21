@@ -427,3 +427,49 @@ describe('transitions', () => {
     expect(useEditorStore.getState().transitions).toHaveLength(0);
   });
 });
+
+describe('split and selection regressions', () => {
+  it('moves the transition to the right-hand piece instead of dropping it', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const [first, second] = useEditorStore.getState().clips;
+    useEditorStore.getState().addTransition(first.id, 'fade');
+
+    useEditorStore.getState().splitClipAt(3);
+
+    const state = useEditorStore.getState();
+    expect(state.clips).toHaveLength(3);
+    expect(state.transitions).toHaveLength(1);
+    // the transition now follows the piece that still touches the next clip
+    expect(state.transitions[0].afterClipId).not.toBe(first.id);
+    expect(state.transitions[0].afterClipId).toBe(state.clips[1].id);
+    expect(state.transitions[0].afterClipId).not.toBe(second.id);
+  });
+
+  it('clamps a transition when the piece after the cut is short', () => {
+    useEditorStore.getState().addAssets([asset({ id: 'a1' }), asset({ id: 'a2' })]);
+    const [first] = useEditorStore.getState().clips;
+    useEditorStore.getState().addTransition(first.id, 'fade');
+    useEditorStore.getState().updateTransition(first.id, { durationSec: 2 });
+
+    // the fixture clip is 10 s; cut at 9.6 so the right-hand piece is 0.4 s
+    useEditorStore.getState().splitClipAt(9.6);
+
+    const transition = useEditorStore.getState().transitions[0];
+    expect(transition.durationSec).toBeCloseTo(0.2, 6);
+  });
+
+  it('never leaves selectedOverlayId undefined', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().addOverlay();
+    const overlayId = useEditorStore.getState().overlays[0].id;
+    expect(useEditorStore.getState().selectedOverlayId).toBe(overlayId);
+
+    const clipId = useEditorStore.getState().clips[0].id;
+    useEditorStore.getState().selectClip(clipId);
+    expect(useEditorStore.getState().selectedOverlayId).toBeNull();
+
+    useEditorStore.getState().selectClip(null);
+    expect(useEditorStore.getState().selectedOverlayId).toBeNull();
+    expect(useEditorStore.getState().selectedClipId).toBeNull();
+  });
+});

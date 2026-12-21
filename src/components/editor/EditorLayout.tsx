@@ -22,7 +22,7 @@ function StatusBar() {
     <footer className="flex h-6 shrink-0 items-center justify-between px-2 text-[10px] text-ink-3">
       <span className="flex items-center gap-1.5">
         <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
-        Clipora 1.8 · everything runs on this device
+        Clipora 1.8.1 · everything runs on this device
       </span>
       <span className="tnum font-mono">
         v{__APP_VERSION__} · build {stamp}

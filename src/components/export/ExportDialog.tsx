@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DownloadIcon, XIcon } from '@/components/common/icons';
 import { phaseLabel, useExport } from '@/features/export/useExport';
 import { buildExportPlan, outputDimensions } from '@/services/ffmpeg/exportPlan';
@@ -60,11 +60,39 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     };
   }, [aspectRatio, assets, clips, quality, resolution, transitions]);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
+
+    // Move focus into the dialog and keep Tab inside it.
+    panelRef.current?.focus();
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onClose();
+      if (event.key === 'Escape' && !busy) {
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !panelRef.current) return;
+
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey && (active === first || active === panelRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
+
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [busy, onClose, open]);
@@ -75,11 +103,18 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
 
   return (
     <div className="fade-in fixed inset-0 z-50 grid place-items-center bg-ink/30 p-6 backdrop-blur-[3px]">
+      <p aria-live="polite" className="sr-only">
+        {phaseLabel(phase)}
+        {phase === 'encoding' ? `, ${percent}%` : ''}
+      </p>
+
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label="Export video"
-        className="rise-in w-[27rem] overflow-hidden rounded-2xl border border-line bg-surface-1 shadow-[var(--shadow-pop)]"
+        tabIndex={-1}
+        className="rise-in w-[27rem] overflow-hidden rounded-2xl border border-line bg-surface-1 shadow-[var(--shadow-pop)] outline-none"
       >
         <header className="flex items-center justify-between border-b border-line px-4 py-3">
           <div>
@@ -93,7 +128,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
-            className="grid h-7 w-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink disabled:opacity-40"
+            className="grid h-7 w-7 place-items-center rounded-md text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink disabled:opacity-40"
           >
             <XIcon width={14} height={14} />
           </button>
@@ -191,10 +226,18 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
                   {phase === 'encoding' ? `${percent}%` : ''}
                 </span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
+              <div
+                role="progressbar"
+                aria-label="Export progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={phase === 'encoding' ? percent : undefined}
+                aria-valuetext={phase === 'encoding' ? `${percent}%` : phaseLabel(phase)}
+                className="h-1.5 overflow-hidden rounded-full bg-surface-3"
+              >
                 <div
                   className={cn(
-                    'h-full rounded-full bg-gradient-to-r from-accent to-accent-2 transition-[width] duration-300',
+                    'h-full rounded-full bg-gradient-to-r from-accent to-indigo transition-[width] duration-300',
                     phase !== 'encoding' && 'animate-pulse',
                   )}
                   style={{
@@ -215,7 +258,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
           ) : null}
 
           {phase === 'cancelled' ? (
-            <p className="rounded-lg border border-line bg-white/[0.03] p-2.5 text-[11px] leading-relaxed text-ink-2">
+            <p className="rounded-lg border border-line bg-surface-2 p-2.5 text-[11px] leading-relaxed text-ink-2">
               Export cancelled. The encoder was stopped and its memory released.
             </p>
           ) : null}
@@ -236,7 +279,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
               <button
                 type="button"
                 onClick={reset}
-                className="rounded-lg px-3 py-1.5 text-[11.5px] font-medium text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink"
+                className="rounded-lg px-3 py-1.5 text-[11.5px] font-medium text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
               >
                 Export again
               </button>
@@ -253,7 +296,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             <button
               type="button"
               onClick={cancel}
-              className="rounded-lg border border-line px-3 py-1.5 text-[11.5px] font-medium text-ink-2 transition-colors hover:bg-white/[0.06] hover:text-ink"
+              className="rounded-lg border border-line px-3 py-1.5 text-[11.5px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
             >
               Cancel export
             </button>
@@ -262,7 +305,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg px-3 py-1.5 text-[11.5px] font-medium text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink"
+                className="rounded-lg px-3 py-1.5 text-[11.5px] font-medium text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
               >
                 Close
               </button>

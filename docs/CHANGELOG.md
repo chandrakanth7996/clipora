@@ -3,6 +3,23 @@
 What actually shipped, in the order it shipped. The PRD says what the product is;
 this file says when each part arrived.
 
+## 1.8.1 — Audit fixes
+
+From `docs/PRODUCT_AUDIT.md`. No new features.
+
+- Fixed: loading a saved project created an object URL per asset just to count
+  them, and never revoked any of them. A five-file project leaked five pinned
+  blobs on every page load.
+- Fixed: splitting a clip dropped the transition on that boundary instead of
+  moving it to the right-hand piece and clamping it to the shorter duration.
+- Fixed: `selectedOverlayId` could be set to `undefined`, which its type forbids.
+- Accessibility: the export dialog now traps Tab, focuses itself on open, exposes
+  `role="progressbar"` with `aria-valuenow`, and announces each phase through a
+  live region.
+- Fixed: the export dialog still used dark-theme surfaces (`bg-white/[0.07]`) and
+  a gradient stop (`accent-2`) that no longer existed after the 1.8 redesign.
+- 6 new regression tests; 144 unit tests total.
+
 ## 1.8.0 — Premium light studio
 
 - Complete visual rebuild: the dark graphite editor became a light creative

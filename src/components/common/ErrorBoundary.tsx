@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={() => this.setState({ error: null })}
-              className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-3 transition-colors hover:bg-white/[0.06] hover:text-ink"
+              className="rounded-lg px-3 py-1.5 text-[12px] font-medium text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
             >
               Try again
             </button>

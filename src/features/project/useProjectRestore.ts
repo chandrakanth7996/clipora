@@ -21,6 +21,27 @@ interface RestoreApi {
   discard: () => void;
 }
 
+/**
+ * Counts what a restore would bring back without touching the blobs.
+ * Creating object URLs here would pin every asset in memory and leak them.
+ */
+export function surveyProject(saved: StoredProject): {
+  clipCount: number;
+  lostClips: number;
+  assetCount: number;
+} {
+  const kept = new Set(saved.assets.filter((asset) => asset.blob).map((asset) => asset.id));
+  let lostClips = 0;
+  for (const clip of saved.clips) {
+    if (!kept.has(clip.assetId)) lostClips += 1;
+  }
+  return {
+    clipCount: saved.clips.length - lostClips,
+    lostClips,
+    assetCount: kept.size,
+  };
+}
+
 function rebuild(saved: StoredProject): {
   assets: MediaAsset[];
   clipCount: number;
@@ -63,13 +84,13 @@ export function useProjectRestore(): RestoreApi {
     let alive = true;
     void loadProject().then((project) => {
       if (!alive || !project || project.clips.length === 0) return;
-      const { lostClips } = rebuild(project);
+      const survey = surveyProject(project);
       setSaved(project);
       setOffer({
         savedAt: project.savedAt,
-        clipCount: project.clips.length - lostClips,
-        assetCount: project.assets.filter((asset) => asset.blob).length,
-        lostClips,
+        clipCount: survey.clipCount,
+        assetCount: survey.assetCount,
+        lostClips: survey.lostClips,
       });
     });
     return () => {

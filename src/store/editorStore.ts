@@ -13,6 +13,8 @@ import {
   type TransitionType,
   DEFAULT_MUSIC_VOLUME,
   DEFAULT_TRANSITION_SEC,
+  MAX_TRANSITION_SEC,
+  clipDuration,
   maxTransitionFor,
 } from '@/types/project';
 import {
@@ -245,13 +247,22 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           const clips = [...state.clips];
           clips.splice(index, 1, left, right);
 
-          // The old boundary no longer exists: the transition followed the
-          // clip that has just been cut in two.
-          const transitions = state.transitions
-            .filter((item) => item.afterClipId !== clip.id)
-            .map((item) =>
-              item.afterClipId === clip.id ? { ...item, afterClipId: right.id } : item,
-            );
+          // The transition sat after the clip that was just cut. It now sits
+          // after the right-hand piece, clamped because that piece is shorter.
+          const nextClip = clips[index + 2];
+          const limit = Math.min(
+            clipDuration(right) / 2,
+            nextClip ? clipDuration(nextClip) / 2 : MAX_TRANSITION_SEC,
+          );
+          const transitions = state.transitions.map((item) =>
+            item.afterClipId === clip.id
+              ? {
+                  ...item,
+                  afterClipId: right.id,
+                  durationSec: Math.min(item.durationSec, limit),
+                }
+              : item,
+          );
 
           return {
             clips,
@@ -301,7 +312,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }),
 
   selectClip: (selectedClipId) =>
-    set({ selectedClipId, selectedOverlayId: selectedClipId ? null : undefined }),
+    set({ selectedClipId, selectedOverlayId: null }),
   setPlayhead: (playhead) => set({ playhead }),
 
   addTransition: (afterClipId, type = 'fade') =>
@@ -417,10 +428,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     })),
 
   selectOverlay: (selectedOverlayId) =>
-    set({
-      selectedOverlayId,
-      selectedClipId: selectedOverlayId ? null : useEditorStore.getState().selectedClipId,
-    }),
+    set({ selectedOverlayId, selectedClipId: null }),
 
   setImporting: (importing) => set({ importing }),
   setImportError: (importError) => set({ importError }),
