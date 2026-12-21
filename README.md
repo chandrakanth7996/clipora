@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.2.0 — text overlays.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.3.0 — text overlays and background music.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -135,6 +135,20 @@ DOM and once in a filter.
 
 The trade-off: no `drawtext`, so no font file to bundle and no escaping rules to
 get wrong, but one PNG per overlay held in memory during the encode.
+
+## Music
+
+**Add music** in the inspector takes an MP3, M4A, WAV, OGG or FLAC and places it
+under the whole project, with a volume slider and a fade-out at the end.
+
+The music loops in the export, so a 30-second track covers a two-minute project,
+and it is mixed with `amix ... normalize=0` so the clip audio keeps its level
+instead of both being halved. The trade-off is deliberate: no sidechain
+compression, so the music does not duck under speech. Ducking is on the list for
+a later version; a fixed level is predictable and cheap to reason about.
+
+The preview keeps a hidden `<audio>` element in step with the video: the video is
+the master clock and the music corrects itself when it drifts more than 250 ms.
 
 ## Autosave and recovery
 

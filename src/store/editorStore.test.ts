@@ -25,6 +25,7 @@ beforeEach(() => {
     aspectRatio: '16:9',
     clips: [],
     overlays: [],
+    music: null,
     assets: [],
     selectedAssetId: null,
     selectedClipId: null,
@@ -246,6 +247,7 @@ describe('undo and redo', () => {
       aspectRatio: '1:1',
       clips: [],
       overlays: [],
+      music: null,
     });
     expect(useEditorStore.getState().past).toHaveLength(0);
     expect(useEditorStore.getState().future).toHaveLength(0);
@@ -300,5 +302,48 @@ describe('text overlays', () => {
     useEditorStore.getState().updateOverlay(id, { text: 'First' });
     useEditorStore.getState().undo();
     expect(useEditorStore.getState().overlays[0].text).toBe('Your text');
+  });
+});
+
+describe('music', () => {
+  const audioAsset: MediaAsset = {
+    ...asset({ id: 'm1', name: 'track.mp3', durationSec: 30, width: 0, height: 0 }),
+    mimeType: 'audio/mpeg',
+    kind: 'audio',
+  };
+
+  it('sets a track with the default level and a fade', () => {
+    useEditorStore.getState().addAudioAsset(audioAsset);
+    useEditorStore.getState().setMusic('m1');
+
+    const music = useEditorStore.getState().music;
+    expect(music?.assetId).toBe('m1');
+    expect(music?.volume).toBeGreaterThan(0);
+    expect(music?.fadeOutSec).toBeGreaterThan(0);
+  });
+
+  it('keeps the audio asset out of the clip list', () => {
+    useEditorStore.getState().addAudioAsset(audioAsset);
+    expect(useEditorStore.getState().clips).toHaveLength(0);
+    expect(useEditorStore.getState().assets).toHaveLength(1);
+  });
+
+  it('updates volume and fade', () => {
+    useEditorStore.getState().addAudioAsset(audioAsset);
+    useEditorStore.getState().setMusic('m1');
+    useEditorStore.getState().updateMusic({ volume: 0.8, fadeOutSec: 3 });
+
+    expect(useEditorStore.getState().music?.volume).toBe(0.8);
+    expect(useEditorStore.getState().music?.fadeOutSec).toBe(3);
+  });
+
+  it('undoes removing the music', () => {
+    useEditorStore.getState().addAudioAsset(audioAsset);
+    useEditorStore.getState().setMusic('m1');
+    useEditorStore.getState().removeMusic();
+    expect(useEditorStore.getState().music).toBeNull();
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().music?.assetId).toBe('m1');
   });
 });

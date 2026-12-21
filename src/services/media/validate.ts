@@ -18,6 +18,31 @@ export const ACCEPTED_EXTENSIONS: readonly string[] = [
 export const ACCEPT_ATTRIBUTE =
   'video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm';
 
+export const ACCEPTED_AUDIO_MIME_TYPES: readonly string[] = [
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/aac',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/ogg',
+  'audio/webm',
+  'audio/flac',
+];
+
+export const ACCEPTED_AUDIO_EXTENSIONS: readonly string[] = [
+  '.mp3',
+  '.m4a',
+  '.aac',
+  '.wav',
+  '.ogg',
+  '.oga',
+  '.flac',
+  '.opus',
+];
+
+export const ACCEPT_AUDIO_ATTRIBUTE =
+  'audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/flac,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus';
+
 /** Above this the tab may run out of memory. Warned, not blocked. */
 export const SOFT_MAX_BYTES = 300 * 1024 * 1024;
 
@@ -33,6 +58,32 @@ export type ValidationResult =
 function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.');
   return dot === -1 ? '' : name.slice(dot).toLowerCase();
+}
+
+export function validateAudioFile(file: File): ValidationResult {
+  const extension = extensionOf(file.name);
+  const typeKnown = ACCEPTED_AUDIO_MIME_TYPES.includes(file.type);
+  const extensionKnown = ACCEPTED_AUDIO_EXTENSIONS.includes(extension);
+
+  if (!typeKnown && !(file.type === '' && extensionKnown)) {
+    return {
+      ok: false,
+      error: `${file.name} is not a supported audio file. Use MP3, M4A, WAV, OGG or FLAC.`,
+    };
+  }
+
+  if (file.size === 0) {
+    return { ok: false, error: `${file.name} is empty.` };
+  }
+
+  if (file.size > SOFT_MAX_BYTES) {
+    return {
+      ok: true,
+      warning: `${file.name} is over ${SIZE_LIMIT_LABEL}.`,
+    };
+  }
+
+  return { ok: true };
 }
 
 export function validateFile(file: File): ValidationResult {

@@ -24,6 +24,20 @@ export interface MediaAsset {
   objectUrl: string;
   /** Data URL of a frame captured at import, used as the card thumbnail. */
   posterUrl: string;
+  /** Absent means video, so older projects keep loading. */
+  kind?: 'video' | 'audio';
+}
+
+export interface MusicTrack {
+  id: string;
+  /** Points at an audio asset. */
+  assetId: string;
+  /** Timeline seconds where the music starts. */
+  startTime: number;
+  /** 0..1 */
+  volume: number;
+  /** Seconds of fade out at the end of the project. Zero disables it. */
+  fadeOutSec: number;
 }
 
 export interface Clip {
@@ -75,6 +89,17 @@ export const TEXT_POSITIONS: ReadonlyArray<{
 ];
 
 export const TEXT_COLORS = ['#ffffff', '#000000', '#6d5efc', '#fbbf24', '#34d399'] as const;
+
+export const DEFAULT_MUSIC_VOLUME = 0.35;
+
+export function musicLevelAt(track: MusicTrack, time: number, total: number): number {
+  if (time < track.startTime) return 0;
+  if (track.fadeOutSec <= 0) return track.volume;
+  const fadeStart = Math.max(track.startTime, total - track.fadeOutSec);
+  if (time <= fadeStart) return track.volume;
+  const progress = Math.min(1, (time - fadeStart) / track.fadeOutSec);
+  return track.volume * (1 - progress);
+}
 
 export function overlayIsActive(overlay: TextOverlay, time: number): boolean {
   return time >= overlay.startTime && time < overlay.endTime;

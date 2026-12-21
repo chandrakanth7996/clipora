@@ -8,7 +8,8 @@ import { ACCEPT_ATTRIBUTE, SIZE_LIMIT_LABEL } from '@/services/media/validate';
 import { useEditorStore } from '@/store/editorStore';
 
 export function MediaLibraryPanel() {
-  const assets = useEditorStore((s) => s.assets);
+  const allAssets = useEditorStore((s) => s.assets);
+  const assets = allAssets.filter((asset) => asset.kind !== 'audio');
   const selectedAssetId = useEditorStore((s) => s.selectedAssetId);
   const selectAsset = useEditorStore((s) => s.selectAsset);
   const removeAsset = useEditorStore((s) => s.removeAsset);

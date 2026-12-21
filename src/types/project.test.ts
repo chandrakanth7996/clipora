@@ -4,6 +4,7 @@ import {
   clipDuration,
   clipIndexAtTime,
   clipStarts,
+  musicLevelAt,
   overlayDuration,
   overlayIsActive,
   projectDuration,
@@ -110,5 +111,33 @@ describe('text overlays', () => {
       expect(position.y).toBeGreaterThan(0);
       expect(position.y).toBeLessThan(1);
     }
+  });
+});
+
+describe('musicLevelAt', () => {
+  const track = {
+    id: 'm1',
+    assetId: 'a1',
+    startTime: 2,
+    volume: 0.5,
+    fadeOutSec: 2,
+  };
+
+  it('is silent before the music starts', () => {
+    expect(musicLevelAt(track, 1, 10)).toBe(0);
+  });
+
+  it('plays at the set volume in the middle', () => {
+    expect(musicLevelAt(track, 5, 10)).toBeCloseTo(0.5);
+  });
+
+  it('fades to nothing across the last seconds', () => {
+    expect(musicLevelAt(track, 8, 10)).toBeCloseTo(0.5);
+    expect(musicLevelAt(track, 9, 10)).toBeCloseTo(0.25);
+    expect(musicLevelAt(track, 10, 10)).toBeCloseTo(0);
+  });
+
+  it('ignores the fade when it is switched off', () => {
+    expect(musicLevelAt({ ...track, fadeOutSec: 0 }, 9.5, 10)).toBeCloseTo(0.5);
   });
 });

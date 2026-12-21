@@ -1,4 +1,10 @@
-import type { AspectRatio, Clip, MediaAsset, TextOverlay } from '@/types/project';
+import type {
+  AspectRatio,
+  Clip,
+  MediaAsset,
+  MusicTrack,
+  TextOverlay,
+} from '@/types/project';
 import { clipDuration, projectDuration } from '@/types/project';
 
 export interface ExportInput {
@@ -13,10 +19,16 @@ export interface ExportOverlayInput {
   overlay: TextOverlay;
 }
 
+export interface ExportMusicInput {
+  name: string;
+  asset: MediaAsset;
+}
+
 export interface ExportPlan {
   args: string[];
   inputs: ExportInput[];
   overlayInputs: ExportOverlayInput[];
+  musicInput: ExportMusicInput | null;
   outputName: string;
   width: number;
   height: number;
@@ -91,6 +103,8 @@ export interface PlanOptions {
   audioById?: Map<string, boolean>;
   /** Drawn by the browser and composited over the finished sequence. */
   overlays?: TextOverlay[];
+  /** Background music, mixed under the clip audio. */
+  music?: MusicTrack | null;
 }
 
 export function buildExportPlan(
@@ -104,6 +118,7 @@ export function buildExportPlan(
   const overlays = (options.overlays ?? []).filter(
     (overlay) => overlay.endTime > overlay.startTime,
   );
+  const music = options.music ?? null;
   if (clips.length === 0) {
     throw new Error('There is nothing on the timeline to export.');
   }
@@ -173,6 +188,17 @@ export function buildExportPlan(
   }));
   for (const input of overlayInputs) args.push('-i', input.name);
 
+  const musicAsset = music
+    ? assets.find((item) => item.id === music.assetId)
+    : undefined;
+  const musicInput: ExportMusicInput | null =
+    music && musicAsset
+      ? { name: `music.${extensionFor(musicAsset)}`, asset: musicAsset }
+      : null;
+
+  // Loop the music so a 30-second track covers a two-minute project.
+  if (musicInput) args.push('-stream_loop', '-1', '-i', musicInput.name);
+
   const joined = clips.map((_, index) => `[v${index}][a${index}]`).join('');
   const concatTarget = overlays.length > 0 ? 'catv' : 'outv';
   filters.push(`${joined}concat=n=${clips.length}:v=1:a=1[${concatTarget}][outa]`);
@@ -191,13 +217,37 @@ export function buildExportPlan(
     previous = label;
   });
 
+  let audioMap = '[outa]';
+
+  if (music && musicInput) {
+    const total = projectDuration(clips);
+    const musicIndex = clips.length + overlays.length;
+    const chain = [
+      `volume=${music.volume.toFixed(2)}`,
+      `atrim=0:${total.toFixed(3)}`,
+      'asetpts=PTS-STARTPTS',
+    ];
+    if (music.startTime > 0) {
+      const delayMs = Math.round(music.startTime * 1000);
+      chain.push(`adelay=${delayMs}|${delayMs}:all=1`);
+    }
+    if (music.fadeOutSec > 0) {
+      const fadeStart = Math.max(0, total - music.fadeOutSec);
+      chain.push(`afade=t=out:st=${fadeStart.toFixed(3)}:d=${music.fadeOutSec.toFixed(3)}`);
+    }
+    filters.push(`[${musicIndex}:a]${chain.join(',')}[mus]`);
+    // normalize=0 keeps the clip audio at full level instead of halving both.
+    filters.push('[outa][mus]amix=inputs=2:duration=first:normalize=0[aout]');
+    audioMap = '[aout]';
+  }
+
   args.push(
     '-filter_complex',
     filters.join(';'),
     '-map',
     '[outv]',
     '-map',
-    '[outa]',
+    audioMap,
     '-c:v',
     'libx264',
     '-preset',
@@ -220,6 +270,7 @@ export function buildExportPlan(
     args,
     inputs,
     overlayInputs,
+    musicInput,
     outputName,
     width,
     height,

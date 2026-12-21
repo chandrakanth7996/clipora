@@ -186,3 +186,58 @@ describe('text overlays in the export', () => {
     expect(plan.overlayInputs).toHaveLength(0);
   });
 });
+
+describe('background music', () => {
+  const audioAsset = asset({
+    id: 'm1',
+    name: 'track.mp3',
+    mimeType: 'audio/mpeg',
+    width: 0,
+    height: 0,
+  });
+
+  const track = {
+    id: 'music',
+    assetId: 'm1',
+    startTime: 0,
+    volume: 0.4,
+    fadeOutSec: 1,
+  };
+
+  it('adds a looping music input after the video and text inputs', () => {
+    const plan = buildExportPlan([clip()], [asset(), audioAsset], '16:9', { music: track });
+    expect(plan.musicInput?.name).toBe('music.mp3');
+    const loopIndex = plan.args.indexOf('-stream_loop');
+    expect(loopIndex).toBeGreaterThan(-1);
+    expect(plan.args[loopIndex + 1]).toBe('-1');
+  });
+
+  it('mixes the music under the clip audio and keeps both levels', () => {
+    const plan = buildExportPlan([clip()], [asset(), audioAsset], '16:9', { music: track });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('[1:a]volume=0.40,atrim=0:5.000');
+    expect(graph).toContain('amix=inputs=2:duration=first:normalize=0[aout]');
+    expect(plan.args).toEqual(expect.arrayContaining(['[aout]']));
+  });
+
+  it('fades out at the end of the project', () => {
+    const plan = buildExportPlan([clip()], [asset(), audioAsset], '16:9', { music: track });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('afade=t=out:st=4.000:d=1.000');
+  });
+
+  it('delays the music when it starts later', () => {
+    const plan = buildExportPlan([clip()], [asset(), audioAsset], '16:9', {
+      music: { ...track, startTime: 1.5 },
+    });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('adelay=1500|1500:all=1');
+  });
+
+  it('leaves the audio alone when there is no music', () => {
+    const plan = buildExportPlan([clip()], [asset(), audioAsset], '16:9');
+    expect(plan.musicInput).toBeNull();
+    expect(plan.args).toContain('[outa]');
+    expect(plan.args).not.toContain('[aout]');
+  });
+});

@@ -8,6 +8,8 @@ import {
   type MediaAsset,
   type Project,
   type TextOverlay,
+  type MusicTrack,
+  DEFAULT_MUSIC_VOLUME,
 } from '@/types/project';
 import {
   canRedo,
@@ -25,6 +27,7 @@ interface EditorState extends HistoryState {
   clips: Clip[];
   assets: MediaAsset[];
   overlays: TextOverlay[];
+  music: MusicTrack | null;
   selectedAssetId: string | null;
   selectedClipId: string | null;
   selectedOverlayId: string | null;
@@ -36,6 +39,8 @@ interface EditorState extends HistoryState {
   setAspectRatio: (ratio: AspectRatio) => void;
 
   addAssets: (assets: MediaAsset[]) => void;
+  /** Audio is stored as an asset but never becomes a clip. */
+  addAudioAsset: (asset: MediaAsset) => void;
   removeAsset: (id: string) => void;
   selectAsset: (id: string | null) => void;
 
@@ -46,6 +51,10 @@ interface EditorState extends HistoryState {
   moveClip: (fromIndex: number, toIndex: number) => void;
   selectClip: (id: string | null) => void;
   setPlayhead: (time: number) => void;
+
+  setMusic: (assetId: string) => void;
+  updateMusic: (patch: Partial<Omit<MusicTrack, 'id' | 'assetId'>>) => void;
+  removeMusic: () => void;
 
   addOverlay: () => void;
   updateOverlay: (id: string, patch: Partial<TextOverlay>) => void;
@@ -90,6 +99,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   aspectRatio: initialProject.aspectRatio,
   clips: [],
   overlays: [],
+  music: null,
   assets: [],
   selectedAssetId: null,
   selectedClipId: null,
@@ -132,6 +142,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         ...record(state, 'import'),
       };
     }),
+
+  addAudioAsset: (asset) =>
+    set((state) => ({ assets: [...state.assets, asset] })),
 
   removeAsset: (id) =>
     set((state) => {
@@ -248,6 +261,37 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectClip: (selectedClipId) => set({ selectedClipId }),
   setPlayhead: (playhead) => set({ playhead }),
 
+  setMusic: (assetId) =>
+    set((state) => {
+      const asset = state.assets.find((item) => item.id === assetId);
+      if (!asset) return state;
+      return {
+        music: {
+          id: state.music?.id ?? crypto.randomUUID(),
+          assetId,
+          startTime: 0,
+          volume: state.music?.volume ?? DEFAULT_MUSIC_VOLUME,
+          fadeOutSec: state.music?.fadeOutSec ?? 1.5,
+        },
+        ...record(state, 'set-music'),
+      };
+    }),
+
+  updateMusic: (patch) =>
+    set((state) => {
+      if (!state.music) return state;
+      return {
+        music: { ...state.music, ...patch },
+        ...record(state, 'music'),
+      };
+    }),
+
+  removeMusic: () =>
+    set((state) => ({
+      music: null,
+      ...record(state, 'remove-music'),
+    })),
+
   addOverlay: () =>
     set((state) => {
       const total = projectDuration(state.clips);
@@ -316,6 +360,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         aspectRatio: previous.aspectRatio,
         clips,
         overlays: previous.overlays,
+        music: previous.music,
         past: state.past.slice(0, -1),
         future: [current, ...state.future].slice(0, HISTORY_LIMIT),
         lastCommit: null,
@@ -340,6 +385,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         aspectRatio: next.aspectRatio,
         clips,
         overlays: next.overlays,
+        music: next.music,
         past: [...state.past, current].slice(-HISTORY_LIMIT),
         future: state.future.slice(1),
         lastCommit: null,
@@ -360,6 +406,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       aspectRatio: snapshot.aspectRatio,
       clips: snapshot.clips,
       overlays: snapshot.overlays ?? [],
+      music: snapshot.music ?? null,
       past: [],
       future: [],
       lastCommit: null,

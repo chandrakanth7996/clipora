@@ -159,3 +159,13 @@ export function ScissorsIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function MusicIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 18V6l10-2v12" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="16" cy="16" r="3" />
+    </Icon>
+  );
+}

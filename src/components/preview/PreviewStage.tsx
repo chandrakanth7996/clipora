@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { FilmIcon } from '@/components/common/icons';
+import { MusicPlayer } from '@/components/preview/MusicPlayer';
 import { TextCanvas } from '@/components/preview/TextCanvas';
 import { TransportBar } from '@/components/preview/TransportBar';
 import { useTimelinePlayback } from '@/features/timeline/useTimelinePlayback';
@@ -101,7 +102,9 @@ export function PreviewStage() {
         {/* Transport, floating under the frame */}
         <div className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center px-2">
           <div className="pointer-events-auto w-full max-w-[540px]">
-              <TransportBar
+              <MusicPlayer playing={playing} />
+
+      <TransportBar
               playing={playing}
               muted={muted}
               total={total}

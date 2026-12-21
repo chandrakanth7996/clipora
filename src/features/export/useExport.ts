@@ -40,6 +40,7 @@ export function useExport() {
   const aspectRatio = useEditorStore((s) => s.aspectRatio);
   const projectName = useEditorStore((s) => s.projectName);
   const overlays = useEditorStore((s) => s.overlays);
+  const music = useEditorStore((s) => s.music);
 
   const [phase, setPhase] = useState<ExportPhase>('idle');
   const [progress, setProgress] = useState(0);
@@ -96,7 +97,7 @@ export function useExport() {
     const outputName = fileNameFor(projectName);
     let plan: ExportPlan;
     try {
-      plan = buildExportPlan(clips, assets, aspectRatio, { outputName, overlays });
+      plan = buildExportPlan(clips, assets, aspectRatio, { outputName, overlays, music });
     } catch (buildError) {
       setError(buildError instanceof Error ? buildError.message : 'Cannot export.');
       setPhase('error');
@@ -123,6 +124,12 @@ export function useExport() {
       }
       if (cancelledRef.current) return;
 
+      if (plan.musicInput) {
+        const bytes = new Uint8Array(await plan.musicInput.asset.source.arrayBuffer());
+        await ffmpeg.writeFile(plan.musicInput.name, bytes);
+      }
+      if (cancelledRef.current) return;
+
       // Text is drawn here, in the browser, at the export resolution.
       for (const item of plan.overlayInputs) {
         const png = await renderOverlayPng(item.overlay, plan.width, plan.height);
@@ -141,6 +148,7 @@ export function useExport() {
         outputName,
         audioById,
         overlays,
+        music,
       });
       logs.length = 0;
 
@@ -184,6 +192,9 @@ export function useExport() {
       for (const item of plan.overlayInputs) {
         await ffmpeg.deleteFile(item.name).catch(() => undefined);
       }
+      if (plan.musicInput) {
+        await ffmpeg.deleteFile(plan.musicInput.name).catch(() => undefined);
+      }
       await ffmpeg.deleteFile(plan.outputName).catch(() => undefined);
     } catch (runError) {
       if (cancelledRef.current) return;
@@ -196,7 +207,7 @@ export function useExport() {
       );
       setPhase('error');
     }
-  }, [aspectRatio, assets, clips, overlays, projectName, releaseResult]);
+  }, [aspectRatio, assets, clips, music, overlays, projectName, releaseResult]);
 
   return { phase, progress, error, result, start, cancel, reset };
 }

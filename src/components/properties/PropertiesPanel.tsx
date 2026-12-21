@@ -1,4 +1,5 @@
 import { PanelHeader } from '@/components/common/PanelHeader';
+import { MusicSection } from '@/components/properties/MusicSection';
 import { useEditorStore } from '@/store/editorStore';
 import {
   clipDuration,
@@ -87,6 +88,8 @@ export function PropertiesPanel() {
             <Row label="Clips" value={String(clips.length)} />
           </dl>
         </Section>
+
+        <MusicSection />
 
         {overlay ? (
           <Section title="Selected text">

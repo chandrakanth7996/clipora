@@ -21,6 +21,7 @@ export function useAutosave(): AutosaveStatus {
   const projectName = useEditorStore((s) => s.projectName);
   const aspectRatio = useEditorStore((s) => s.aspectRatio);
   const overlays = useEditorStore((s) => s.overlays);
+  const music = useEditorStore((s) => s.music);
 
   const [status, setStatus] = useState<AutosaveStatus>('idle');
   const aliveRef = useRef(true);
@@ -57,6 +58,7 @@ export function useAutosave(): AutosaveStatus {
         aspectRatio,
         clips,
         overlays,
+        music,
         assets: assets.map(toStoredAsset),
         mediaSaved: true,
       }).then((outcome) => {
@@ -65,7 +67,7 @@ export function useAutosave(): AutosaveStatus {
     }, DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [aspectRatio, assets, clips, overlays, projectName]);
+  }, [aspectRatio, assets, clips, music, overlays, projectName]);
 
   return status;
 }
