@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronIcon } from '@/components/common/icons';
 import { ClipBlock } from '@/components/timeline/ClipBlock';
+import { TextLane } from '@/components/timeline/TextLane';
 import { useEditorStore } from '@/store/editorStore';
 import {
   clamp,
@@ -93,6 +94,7 @@ export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps
   const selectClip = useEditorStore((s) => s.selectClip);
   const removeClip = useEditorStore((s) => s.removeClip);
   const appendClip = useEditorStore((s) => s.appendClip);
+  const addOverlay = useEditorStore((s) => s.addOverlay);
   const setPlayhead = useEditorStore((s) => s.setPlayhead);
 
   const trackRef = useRef<HTMLDivElement>(null);
@@ -270,6 +272,8 @@ export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps
             )}
           </div>
 
+          <TextLane total={total} />
+
           <div className="flex h-8 shrink-0 items-center gap-1 border-t border-line px-2">
             <SplitButton total={total} />
             <button
@@ -298,6 +302,13 @@ export function Timeline({ height, collapsed, onToggleCollapsed }: TimelineProps
               )}
             >
               Add selected media
+            </button>
+            <button
+              type="button"
+              onClick={addOverlay}
+              className="rounded-md px-2 py-1 text-[11px] font-medium text-ink-2 transition-colors hover:bg-white/[0.06] hover:text-ink"
+            >
+              + Text
             </button>
             <span className="ml-auto hidden text-[10px] text-ink-3 min-[1320px]:block">
               Drag a clip to reorder · drag its edges to trim

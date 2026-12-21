@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { FilmIcon } from '@/components/common/icons';
+import { TextCanvas } from '@/components/preview/TextCanvas';
 import { TransportBar } from '@/components/preview/TransportBar';
 import { useTimelinePlayback } from '@/features/timeline/useTimelinePlayback';
 import { useEditorStore } from '@/store/editorStore';
@@ -58,6 +59,8 @@ export function PreviewStage() {
             muted={muted}
             onClick={toggle}
           />
+
+          <TextCanvas />
 
           {!hasClips ? (
             <div className="relative flex flex-col items-center gap-2 px-6 text-center">

@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: v1.1.0 — undo/redo, autosave and project recovery.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.2.0 — text overlays.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -119,6 +119,22 @@ They run in jsdom and need no browser.
 
 Not yet automated: the browser flows (import, drag-trim, export). Those need
 Playwright plus a real encoder run, and are checked by hand for now.
+
+## Text overlays
+
+Add text with **+ Text** in the timeline toolbar, then edit it in the inspector:
+content, one of nine positions (or drag it on the canvas), size, colour, weight, a
+backing plate, and its start and end.
+
+The important part is how it renders. The browser draws the text onto a canvas
+with `services/text/render.ts`, and the export renders the *same* function to a
+transparent PNG at the output resolution, which FFmpeg composites over the
+sequence with a time window. Preview and export share one renderer, so they
+cannot drift apart — the usual failure in editors that draw text twice, once in
+DOM and once in a filter.
+
+The trade-off: no `drawtext`, so no font file to bundle and no escaping rules to
+get wrong, but one PNG per overlay held in memory during the encode.
 
 ## Autosave and recovery
 

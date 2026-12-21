@@ -4,8 +4,12 @@ import {
   clipDuration,
   clipIndexAtTime,
   clipStarts,
+  overlayDuration,
+  overlayIsActive,
   projectDuration,
+  TEXT_POSITIONS,
   type Clip,
+  type TextOverlay,
 } from '@/types/project';
 
 const clip = (inSec: number, outSec: number, id = 'c'): Clip => ({
@@ -69,5 +73,42 @@ describe('clamp', () => {
     expect(clamp(-5, 0, 10)).toBe(0);
     expect(clamp(15, 0, 10)).toBe(10);
     expect(clamp(5, 0, 10)).toBe(5);
+  });
+});
+
+describe('text overlays', () => {
+  const overlay: TextOverlay = {
+    id: 't1',
+    text: 'Hello',
+    startTime: 2,
+    endTime: 5,
+    x: 0.5,
+    y: 0.5,
+    sizePct: 0.07,
+    color: '#ffffff',
+    weight: 'bold',
+    align: 'center',
+    background: false,
+  };
+
+  it('is active inside its window, not on the end frame', () => {
+    expect(overlayIsActive(overlay, 1.9)).toBe(false);
+    expect(overlayIsActive(overlay, 2)).toBe(true);
+    expect(overlayIsActive(overlay, 4.99)).toBe(true);
+    expect(overlayIsActive(overlay, 5)).toBe(false);
+  });
+
+  it('reports its length', () => {
+    expect(overlayDuration(overlay)).toBe(3);
+  });
+
+  it('offers nine positions that stay inside the frame', () => {
+    expect(TEXT_POSITIONS).toHaveLength(9);
+    for (const position of TEXT_POSITIONS) {
+      expect(position.x).toBeGreaterThan(0);
+      expect(position.x).toBeLessThan(1);
+      expect(position.y).toBeGreaterThan(0);
+      expect(position.y).toBeLessThan(1);
+    }
   });
 });

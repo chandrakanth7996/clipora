@@ -24,6 +24,7 @@ beforeEach(() => {
     projectName: 'Untitled project',
     aspectRatio: '16:9',
     clips: [],
+    overlays: [],
     assets: [],
     selectedAssetId: null,
     selectedClipId: null,
@@ -244,8 +245,60 @@ describe('undo and redo', () => {
       projectName: 'Restored',
       aspectRatio: '1:1',
       clips: [],
+      overlays: [],
     });
     expect(useEditorStore.getState().past).toHaveLength(0);
     expect(useEditorStore.getState().future).toHaveLength(0);
+  });
+});
+
+describe('text overlays', () => {
+  it('adds an overlay at the playhead and selects it', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().setPlayhead(3);
+    useEditorStore.getState().addOverlay();
+
+    const state = useEditorStore.getState();
+    expect(state.overlays).toHaveLength(1);
+    expect(state.overlays[0].startTime).toBe(3);
+    expect(state.selectedOverlayId).toBe(state.overlays[0].id);
+  });
+
+  it('updates a field without touching the others', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().addOverlay();
+    const id = useEditorStore.getState().overlays[0].id;
+
+    useEditorStore.getState().updateOverlay(id, { text: 'Hello', sizePct: 0.1 });
+    const overlay = useEditorStore.getState().overlays[0];
+    expect(overlay.text).toBe('Hello');
+    expect(overlay.sizePct).toBe(0.1);
+    expect(overlay.startTime).toBe(0);
+  });
+
+  it('removes an overlay and clears the selection', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().addOverlay();
+    const id = useEditorStore.getState().overlays[0].id;
+
+    useEditorStore.getState().removeOverlay(id);
+    expect(useEditorStore.getState().overlays).toHaveLength(0);
+    expect(useEditorStore.getState().selectedOverlayId).toBeNull();
+  });
+
+  it('undoes adding text', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().addOverlay();
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().overlays).toHaveLength(0);
+  });
+
+  it('restores overlays when an earlier state is undone to', () => {
+    useEditorStore.getState().addAssets([asset()]);
+    useEditorStore.getState().addOverlay();
+    const id = useEditorStore.getState().overlays[0].id;
+    useEditorStore.getState().updateOverlay(id, { text: 'First' });
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().overlays[0].text).toBe('Your text');
   });
 });

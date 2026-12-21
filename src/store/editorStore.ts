@@ -7,6 +7,7 @@ import {
   type Clip,
   type MediaAsset,
   type Project,
+  type TextOverlay,
 } from '@/types/project';
 import {
   canRedo,
@@ -23,8 +24,10 @@ interface EditorState extends HistoryState {
   aspectRatio: AspectRatio;
   clips: Clip[];
   assets: MediaAsset[];
+  overlays: TextOverlay[];
   selectedAssetId: string | null;
   selectedClipId: string | null;
+  selectedOverlayId: string | null;
   playhead: number;
   importing: boolean;
   importError: string | null;
@@ -43,6 +46,11 @@ interface EditorState extends HistoryState {
   moveClip: (fromIndex: number, toIndex: number) => void;
   selectClip: (id: string | null) => void;
   setPlayhead: (time: number) => void;
+
+  addOverlay: () => void;
+  updateOverlay: (id: string, patch: Partial<TextOverlay>) => void;
+  removeOverlay: (id: string) => void;
+  selectOverlay: (id: string | null) => void;
 
   setImporting: (importing: boolean) => void;
   setImportError: (message: string | null) => void;
@@ -81,9 +89,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   projectName: initialProject.name,
   aspectRatio: initialProject.aspectRatio,
   clips: [],
+  overlays: [],
   assets: [],
   selectedAssetId: null,
   selectedClipId: null,
+  selectedOverlayId: null,
   playhead: 0,
   importing: false,
   importError: null,
@@ -238,6 +248,58 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   selectClip: (selectedClipId) => set({ selectedClipId }),
   setPlayhead: (playhead) => set({ playhead }),
 
+  addOverlay: () =>
+    set((state) => {
+      const total = projectDuration(state.clips);
+      const start = Math.max(0, Math.min(state.playhead, Math.max(0, total - 0.5)));
+      const end = total > 0 ? Math.min(start + 3, total) : start + 3;
+
+      const overlay: TextOverlay = {
+        id: crypto.randomUUID(),
+        text: 'Your text',
+        startTime: start,
+        endTime: Math.max(end, start + 0.5),
+        x: 0.5,
+        y: 0.5,
+        sizePct: 0.07,
+        color: '#ffffff',
+        weight: 'bold',
+        align: 'center',
+        background: false,
+      };
+
+      return {
+        overlays: [...state.overlays, overlay],
+        selectedOverlayId: overlay.id,
+        ...record(state, 'add-text'),
+      };
+    }),
+
+  updateOverlay: (id, patch) =>
+    set((state) => {
+      if (!state.overlays.some((overlay) => overlay.id === id)) return state;
+      return {
+        overlays: state.overlays.map((overlay) =>
+          overlay.id === id ? { ...overlay, ...patch } : overlay,
+        ),
+        ...record(state, `text:${id}`),
+      };
+    }),
+
+  removeOverlay: (id) =>
+    set((state) => ({
+      overlays: state.overlays.filter((overlay) => overlay.id !== id),
+      selectedOverlayId:
+        state.selectedOverlayId === id ? null : state.selectedOverlayId,
+      ...record(state, 'remove-text'),
+    })),
+
+  selectOverlay: (selectedOverlayId) =>
+    set({
+      selectedOverlayId,
+      selectedClipId: selectedOverlayId ? null : useEditorStore.getState().selectedClipId,
+    }),
+
   setImporting: (importing) => set({ importing }),
   setImportError: (importError) => set({ importError }),
 
@@ -253,6 +315,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         projectName: previous.projectName,
         aspectRatio: previous.aspectRatio,
         clips,
+        overlays: previous.overlays,
         past: state.past.slice(0, -1),
         future: [current, ...state.future].slice(0, HISTORY_LIMIT),
         lastCommit: null,
@@ -276,6 +339,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         projectName: next.projectName,
         aspectRatio: next.aspectRatio,
         clips,
+        overlays: next.overlays,
         past: [...state.past, current].slice(-HISTORY_LIMIT),
         future: state.future.slice(1),
         lastCommit: null,
@@ -295,6 +359,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       projectName: snapshot.projectName,
       aspectRatio: snapshot.aspectRatio,
       clips: snapshot.clips,
+      overlays: snapshot.overlays ?? [],
       past: [],
       future: [],
       lastCommit: null,

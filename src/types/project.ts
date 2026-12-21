@@ -35,6 +35,55 @@ export interface Clip {
   sourceOutSec: number;
 }
 
+export type TextAlign = 'left' | 'center' | 'right';
+export type TextWeight = 'normal' | 'bold';
+
+export interface TextOverlay {
+  id: string;
+  text: string;
+  /** Timeline seconds, not source seconds. */
+  startTime: number;
+  endTime: number;
+  /** Anchor point, 0..1 across the output frame. */
+  x: number;
+  y: number;
+  /** Font size as a fraction of the output height, so it scales with the frame. */
+  sizePct: number;
+  color: string;
+  weight: TextWeight;
+  align: TextAlign;
+  /** A translucent plate behind the text, for footage that fights the type. */
+  background: boolean;
+}
+
+export const TEXT_POSITIONS: ReadonlyArray<{
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  align: TextAlign;
+}> = [
+  { id: 'tl', label: 'Top left', x: 0.08, y: 0.12, align: 'left' },
+  { id: 'tc', label: 'Top', x: 0.5, y: 0.12, align: 'center' },
+  { id: 'tr', label: 'Top right', x: 0.92, y: 0.12, align: 'right' },
+  { id: 'ml', label: 'Left', x: 0.08, y: 0.5, align: 'left' },
+  { id: 'mc', label: 'Centre', x: 0.5, y: 0.5, align: 'center' },
+  { id: 'mr', label: 'Right', x: 0.92, y: 0.5, align: 'right' },
+  { id: 'bl', label: 'Bottom left', x: 0.08, y: 0.86, align: 'left' },
+  { id: 'bc', label: 'Bottom', x: 0.5, y: 0.86, align: 'center' },
+  { id: 'br', label: 'Bottom right', x: 0.92, y: 0.86, align: 'right' },
+];
+
+export const TEXT_COLORS = ['#ffffff', '#000000', '#6d5efc', '#fbbf24', '#34d399'] as const;
+
+export function overlayIsActive(overlay: TextOverlay, time: number): boolean {
+  return time >= overlay.startTime && time < overlay.endTime;
+}
+
+export function overlayDuration(overlay: TextOverlay): number {
+  return Math.max(0, overlay.endTime - overlay.startTime);
+}
+
 export interface Project {
   schemaVersion: 1;
   id: string;

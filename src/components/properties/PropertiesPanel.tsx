@@ -1,7 +1,12 @@
 import { PanelHeader } from '@/components/common/PanelHeader';
 import { useEditorStore } from '@/store/editorStore';
-import { clipDuration } from '@/types/project';
+import {
+  clipDuration,
+  TEXT_COLORS,
+  TEXT_POSITIONS,
+} from '@/types/project';
 import { formatBytes, formatTimecode } from '@/utils/format';
+import { cn } from '@/utils/cn';
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -29,14 +34,46 @@ function Section({
   );
 }
 
+function ToggleButton({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+        active
+          ? 'border-accent/60 bg-accent/20 text-ink'
+          : 'border-line text-ink-3 hover:text-ink',
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
 export function PropertiesPanel() {
   const aspectRatio = useEditorStore((s) => s.aspectRatio);
   const assets = useEditorStore((s) => s.assets);
   const clips = useEditorStore((s) => s.clips);
   const selectedClipId = useEditorStore((s) => s.selectedClipId);
+  const overlays = useEditorStore((s) => s.overlays);
+  const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
+  const updateOverlay = useEditorStore((s) => s.updateOverlay);
+  const removeOverlay = useEditorStore((s) => s.removeOverlay);
+  const playhead = useEditorStore((s) => s.playhead);
 
   const clip = clips.find((item) => item.id === selectedClipId) ?? null;
   const asset = clip ? (assets.find((item) => item.id === clip.assetId) ?? null) : null;
+  const overlay = overlays.find((item) => item.id === selectedOverlayId) ?? null;
 
   return (
     <aside className="flex h-full w-full flex-col overflow-hidden rounded-xl bg-surface-1 ring-1 ring-line">
@@ -51,7 +88,139 @@ export function PropertiesPanel() {
           </dl>
         </Section>
 
-        {clip && asset ? (
+        {overlay ? (
+          <Section title="Selected text">
+            <textarea
+              aria-label="Text content"
+              value={overlay.text}
+              rows={2}
+              onChange={(event) => updateOverlay(overlay.id, { text: event.target.value })}
+              className="w-full resize-none rounded-md border border-line bg-black/30 px-2 py-1.5 text-[12px] text-ink outline-none focus:border-accent/60"
+            />
+
+            <p className="mt-3 text-[10px] text-ink-3">Position</p>
+            <div className="mt-1 grid w-fit grid-cols-3 gap-1">
+              {TEXT_POSITIONS.map((position) => {
+                const active =
+                  Math.abs(position.x - overlay.x) < 0.02 &&
+                  Math.abs(position.y - overlay.y) < 0.02;
+                return (
+                  <button
+                    key={position.id}
+                    type="button"
+                    title={position.label}
+                    aria-label={position.label}
+                    aria-pressed={active}
+                    onClick={() =>
+                      updateOverlay(overlay.id, {
+                        x: position.x,
+                        y: position.y,
+                        align: position.align,
+                      })
+                    }
+                    className={cn(
+                      'h-5 w-7 rounded border transition-colors',
+                      active
+                        ? 'border-accent bg-accent/30'
+                        : 'border-line bg-surface-2 hover:border-line-strong',
+                    )}
+                  />
+                );
+              })}
+            </div>
+
+            <label className="mt-3 block text-[10px] text-ink-3">
+              Size
+              <input
+                type="range"
+                aria-label="Text size"
+                min={0.03}
+                max={0.16}
+                step={0.005}
+                value={overlay.sizePct}
+                onChange={(event) =>
+                  updateOverlay(overlay.id, { sizePct: Number(event.target.value) })
+                }
+                className="seek mt-1 w-full"
+                style={{ '--progress': `${((overlay.sizePct - 0.03) / 0.13) * 100}%` } as React.CSSProperties}
+              />
+            </label>
+
+            <div className="mt-3 flex items-center gap-1.5">
+              {TEXT_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  title={color}
+                  aria-label={`Colour ${color}`}
+                  aria-pressed={overlay.color === color}
+                  onClick={() => updateOverlay(overlay.id, { color })}
+                  style={{ backgroundColor: color }}
+                  className={cn(
+                    'h-5 w-5 rounded-full ring-1 transition-transform',
+                    overlay.color === color
+                      ? 'ring-2 ring-accent ring-offset-1 ring-offset-surface-1'
+                      : 'ring-white/20 hover:scale-110',
+                  )}
+                />
+              ))}
+            </div>
+
+            <div className="mt-3 flex gap-1">
+              <ToggleButton
+                label="Bold"
+                active={overlay.weight === 'bold'}
+                onClick={() =>
+                  updateOverlay(overlay.id, {
+                    weight: overlay.weight === 'bold' ? 'normal' : 'bold',
+                  })
+                }
+              />
+              <ToggleButton
+                label="Backing"
+                active={overlay.background}
+                onClick={() => updateOverlay(overlay.id, { background: !overlay.background })}
+              />
+            </div>
+
+            <dl className="mt-3">
+              <Row label="Starts" value={formatTimecode(overlay.startTime)} />
+              <Row label="Ends" value={formatTimecode(overlay.endTime)} />
+            </dl>
+            <div className="mt-1 flex gap-1">
+              <ToggleButton
+                label="Start here"
+                active={false}
+                onClick={() =>
+                  updateOverlay(overlay.id, {
+                    startTime: Math.min(playhead, overlay.endTime - 0.2),
+                  })
+                }
+              />
+              <ToggleButton
+                label="End here"
+                active={false}
+                onClick={() =>
+                  updateOverlay(overlay.id, {
+                    endTime: Math.max(playhead, overlay.startTime + 0.2),
+                  })
+                }
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => removeOverlay(overlay.id)}
+              className="mt-3 w-full rounded-md border border-line px-2 py-1 text-[11px] font-medium text-ink-3 transition-colors hover:border-bad/40 hover:text-bad"
+            >
+              Delete text
+            </button>
+
+            <p className="mt-2 text-[10px] leading-relaxed text-ink-3/80">
+              Drag the text on the canvas to move it.
+            </p>
+          </Section>
+        ) : clip && asset ? (
           <Section title="Selected clip">
             <div className="overflow-hidden rounded-lg bg-black ring-1 ring-white/[0.06]">
               {asset.posterUrl ? (

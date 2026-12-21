@@ -1,4 +1,4 @@
-import type { AspectRatio, Clip, MediaAsset } from '@/types/project';
+import type { AspectRatio, Clip, MediaAsset, TextOverlay } from '@/types/project';
 import { clipDuration, projectDuration } from '@/types/project';
 
 export interface ExportInput {
@@ -7,9 +7,16 @@ export interface ExportInput {
   asset: MediaAsset;
 }
 
+export interface ExportOverlayInput {
+  /** File name inside the FFmpeg virtual filesystem. */
+  name: string;
+  overlay: TextOverlay;
+}
+
 export interface ExportPlan {
   args: string[];
   inputs: ExportInput[];
+  overlayInputs: ExportOverlayInput[];
   outputName: string;
   width: number;
   height: number;
@@ -82,6 +89,8 @@ export interface PlanOptions {
    * stream fails the whole export.
    */
   audioById?: Map<string, boolean>;
+  /** Drawn by the browser and composited over the finished sequence. */
+  overlays?: TextOverlay[];
 }
 
 export function buildExportPlan(
@@ -92,6 +101,9 @@ export function buildExportPlan(
 ): ExportPlan {
   const outputName = options.outputName ?? 'clipora-export.mp4';
   const audioById = options.audioById;
+  const overlays = (options.overlays ?? []).filter(
+    (overlay) => overlay.endTime > overlay.startTime,
+  );
   if (clips.length === 0) {
     throw new Error('There is nothing on the timeline to export.');
   }
@@ -155,8 +167,29 @@ export function buildExportPlan(
     }
   });
 
+  const overlayInputs: ExportOverlayInput[] = overlays.map((overlay, index) => ({
+    name: `text${index}.png`,
+    overlay,
+  }));
+  for (const input of overlayInputs) args.push('-i', input.name);
+
   const joined = clips.map((_, index) => `[v${index}][a${index}]`).join('');
-  filters.push(`${joined}concat=n=${clips.length}:v=1:a=1[outv][outa]`);
+  const concatTarget = overlays.length > 0 ? 'catv' : 'outv';
+  filters.push(`${joined}concat=n=${clips.length}:v=1:a=1[${concatTarget}][outa]`);
+
+  // Each overlay is a full-frame transparent PNG drawn by the same canvas code
+  // the preview uses, so the export cannot disagree with what was on screen.
+  let previous = concatTarget;
+  overlays.forEach((overlay, index) => {
+    const inputIndex = clips.length + index;
+    const label = index === overlays.length - 1 ? 'outv' : `txt${index}`;
+    const start = overlay.startTime.toFixed(3);
+    const end = overlay.endTime.toFixed(3);
+    filters.push(
+      `[${previous}][${inputIndex}:v]overlay=0:0:enable='between(t,${start},${end})'[${label}]`,
+    );
+    previous = label;
+  });
 
   args.push(
     '-filter_complex',
@@ -186,6 +219,7 @@ export function buildExportPlan(
   return {
     args,
     inputs,
+    overlayInputs,
     outputName,
     width,
     height,

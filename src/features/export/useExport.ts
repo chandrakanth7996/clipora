@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getFFmpeg, terminateFFmpeg } from '@/services/ffmpeg/client';
 import { buildExportPlan, type ExportPlan } from '@/services/ffmpeg/exportPlan';
+import { renderOverlayPng } from '@/services/text/render';
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
 import { useEditorStore } from '@/store/editorStore';
 
@@ -38,6 +39,7 @@ export function useExport() {
   const assets = useEditorStore((s) => s.assets);
   const aspectRatio = useEditorStore((s) => s.aspectRatio);
   const projectName = useEditorStore((s) => s.projectName);
+  const overlays = useEditorStore((s) => s.overlays);
 
   const [phase, setPhase] = useState<ExportPhase>('idle');
   const [progress, setProgress] = useState(0);
@@ -94,7 +96,7 @@ export function useExport() {
     const outputName = fileNameFor(projectName);
     let plan: ExportPlan;
     try {
-      plan = buildExportPlan(clips, assets, aspectRatio, { outputName });
+      plan = buildExportPlan(clips, assets, aspectRatio, { outputName, overlays });
     } catch (buildError) {
       setError(buildError instanceof Error ? buildError.message : 'Cannot export.');
       setPhase('error');
@@ -121,6 +123,13 @@ export function useExport() {
       }
       if (cancelledRef.current) return;
 
+      // Text is drawn here, in the browser, at the export resolution.
+      for (const item of plan.overlayInputs) {
+        const png = await renderOverlayPng(item.overlay, plan.width, plan.height);
+        await ffmpeg.writeFile(item.name, png);
+      }
+      if (cancelledRef.current) return;
+
       // Ask the decoder what streams the file really has.
       const audioById = new Map<string, boolean>();
       for (const input of plan.inputs) {
@@ -128,7 +137,11 @@ export function useExport() {
       }
       if (cancelledRef.current) return;
 
-      plan = buildExportPlan(clips, assets, aspectRatio, { outputName, audioById });
+      plan = buildExportPlan(clips, assets, aspectRatio, {
+        outputName,
+        audioById,
+        overlays,
+      });
       logs.length = 0;
 
       const onProgress = ({ progress: value }: { progress: number }) => {
@@ -168,6 +181,9 @@ export function useExport() {
       for (const input of plan.inputs) {
         await ffmpeg.deleteFile(input.name).catch(() => undefined);
       }
+      for (const item of plan.overlayInputs) {
+        await ffmpeg.deleteFile(item.name).catch(() => undefined);
+      }
       await ffmpeg.deleteFile(plan.outputName).catch(() => undefined);
     } catch (runError) {
       if (cancelledRef.current) return;
@@ -180,7 +196,7 @@ export function useExport() {
       );
       setPhase('error');
     }
-  }, [aspectRatio, assets, clips, projectName, releaseResult]);
+  }, [aspectRatio, assets, clips, overlays, projectName, releaseResult]);
 
   return { phase, progress, error, result, start, cancel, reset };
 }

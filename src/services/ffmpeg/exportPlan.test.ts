@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildExportPlan, outputDimensions } from '@/services/ffmpeg/exportPlan';
-import type { Clip, MediaAsset } from '@/types/project';
+import type { Clip, MediaAsset, TextOverlay } from '@/types/project';
 
 function asset(overrides: Partial<MediaAsset> = {}): MediaAsset {
   return {
@@ -126,5 +126,63 @@ describe('buildExportPlan', () => {
   it('reports the timeline duration', () => {
     const plan = buildExportPlan([clip({ sourceInSec: 2, sourceOutSec: 9 })], [asset()], '16:9');
     expect(plan.durationSec).toBe(7);
+  });
+});
+
+describe('text overlays in the export', () => {
+  const overlay: TextOverlay = {
+    id: 't1',
+    text: 'Hello',
+    startTime: 1,
+    endTime: 4,
+    x: 0.5,
+    y: 0.5,
+    sizePct: 0.07,
+    color: '#ffffff',
+    weight: 'bold',
+    align: 'center',
+    background: false,
+  };
+
+  it('adds a png input per overlay, after the video inputs', () => {
+    const plan = buildExportPlan([clip()], [asset()], '16:9', { overlays: [overlay] });
+    expect(plan.overlayInputs).toHaveLength(1);
+    expect(plan.overlayInputs[0].name).toBe('text0.png');
+    const inputFiles = plan.args.reduce<string[]>((files, arg, index) => {
+      if (arg === '-i') files.push(plan.args[index + 1]);
+      return files;
+    }, []);
+    expect(inputFiles).toEqual(['src0.mp4', 'text0.png']);
+  });
+
+  it('composites the overlay over the joined sequence with a time window', () => {
+    const plan = buildExportPlan([clip()], [asset()], '16:9', { overlays: [overlay] });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('concat=n=1:v=1:a=1[catv][outa]');
+    expect(graph).toContain("[catv][1:v]overlay=0:0:enable='between(t,1.000,4.000)'[outv]");
+  });
+
+  it('chains several overlays in order', () => {
+    const second: TextOverlay = { ...overlay, id: 't2', startTime: 5, endTime: 7 };
+    const plan = buildExportPlan([clip()], [asset()], '16:9', {
+      overlays: [overlay, second],
+    });
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain("[catv][1:v]overlay=0:0:enable='between(t,1.000,4.000)'[txt0]");
+    expect(graph).toContain("[txt0][2:v]overlay=0:0:enable='between(t,5.000,7.000)'[outv]");
+  });
+
+  it('leaves the graph untouched when there is no text', () => {
+    const plan = buildExportPlan([clip()], [asset()], '16:9');
+    const graph = plan.args[plan.args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('concat=n=1:v=1:a=1[outv][outa]');
+    expect(graph).not.toContain('overlay=');
+    expect(plan.overlayInputs).toHaveLength(0);
+  });
+
+  it('drops an overlay with no duration', () => {
+    const empty: TextOverlay = { ...overlay, endTime: overlay.startTime };
+    const plan = buildExportPlan([clip()], [asset()], '16:9', { overlays: [empty] });
+    expect(plan.overlayInputs).toHaveLength(0);
   });
 });
