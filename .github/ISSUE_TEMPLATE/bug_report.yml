@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in the editor did not work
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not attach the video you were editing —
+        a description of the file (format, resolution, duration, size) is enough.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Imported a 1080x1920 MP4, 45 seconds
+        2. Dragged the right edge of the clip to trim it
+        3. Pressed Export
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: The video file
+      description: Format, resolution, duration and size. Do not upload it.
+      placeholder: MP4, 1920x1080, 2 min 10 s, 180 MB
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Console output
+      description: F12 → Console. Paste any red text.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Build stamp
+      description: The version shown at the bottom right of the editor.
+      placeholder: v1.0.0 · build 2026-12-21 06:30 UTC

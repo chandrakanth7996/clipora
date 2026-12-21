@@ -2,7 +2,7 @@
 
 A free, privacy-first video editor that runs entirely in your browser. Import a clip, trim it, arrange it, export an MP4 — and the video never leaves your device.
 
-**Status: Phase 5 (Hardening).** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
+**Status: v1.0.0 — launched.** Import, trim, split, reorder, play and export an MP4 — all in the browser with FFmpeg.wasm. Test suite, error boundary and export pre-flight checks are in. See [docs/PRD.md](docs/PRD.md) for the full plan.
 
 ---
 
@@ -136,6 +136,18 @@ Nothing is uploaded: the core is served from your own origin, and the video byte
 - Files up to roughly 5 minutes or 300 MB. The wasm memory ceiling is about 2 GB.
 - Desktop browsers only: Chrome 100+, Edge 100+, Firefox 115+. Safari 16.4+ is best-effort.
 - Single video track. No text, music, transitions or filters in v1 — those are Phase 2.
+
+## Deploying
+
+The build is static files, but the FFmpeg core is a 31 MB wasm file, which rules
+out hosts with small per-file limits — Cloudflare Pages caps files at 25 MiB and
+will reject this build. Vercel is configured and recommended. See
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the settings, headers and the
+verification checklist.
+
+```bash
+npm run build     # prebuild copies the FFmpeg core, then Vite builds to dist/
+```
 
 ## Documentation
 

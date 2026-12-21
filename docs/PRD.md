@@ -4,7 +4,7 @@
 |---|---|
 | Product | Clipora |
 | Document | Product Requirements Document (PRD) |
-| Version | 1.1 |
+| Version | 1.2 |
 | Date | 20 December 2026 |
 | Status | Approved for build — source of truth for the MVP |
 | Owner | Chandu G |
@@ -310,6 +310,7 @@ Measured manually in v1; no analytics SDK in the MVP.
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2 | 21 Dec 2026 | Host changed from Cloudflare Pages to Vercel: Pages enforces a 25 MiB per-file limit and the 31 MB FFmpeg core cannot be deployed there. No change to scope. |
 | 1.1 | 20 Dec 2026 | Renamed from Subclip to Clipora. No change to scope, requirements or architecture. |
 | 1.0 | 20 Dec 2026 | Initial approved scope. Text overlays and background music deferred to Phase 2; aspect ratio added to v1; backend removed; product named Clipora. |
 
